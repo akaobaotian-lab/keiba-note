@@ -1066,11 +1066,52 @@ const UMA_NOTE = "馬柱は近5走（2022年からの成績）。差＝勝ち馬
 const bwgTxt = h => { const g = h.uma && h.uma.bwg; if (!g) return ""; const d = h.bw ? h.bw - g.med : null;
   return `好走時の馬体重 ${g.med}kg（${g.lo === g.hi ? g.lo : g.lo + "〜" + g.hi}、${g.n}回）${d != null ? `・今日 ${h.bw}kg（${d > 0 ? "+" : ""}${d}）` : ""}`; };
 const umaShort = h => { const u = h.uma; if (!u) return ""; if (!u.n) return "過去の走りなし";
-  const s = u.style; return [u.type && u.type.lab !== "まだ分からない" ? u.type.lab : "", s ? s.main + (s.best && s.best !== s.main ? `（得意 ${s.best}）` : "") : ""].filter(Boolean).join("・"); };
+  const s = u.style; const c = u.rec; return [c && c.n ? `${c.n}戦${c.w}勝・複勝率${Math.round(c.t3 / c.n * 100)}%` : "", u.type && u.type.lab !== "まだ分からない" ? u.type.lab : "", s ? s.main + (s.best && s.best !== s.main ? `（得意 ${s.best}）` : "") : ""].filter(Boolean).join("・"); };
 function paceGuess(race) {   // 流れの見込み: 逃げが一番多い馬の頭数（過去 0頭→前半 +0.19、2頭以上→ −0.34。＋＝ふだんより遅い）
   const hs = race.horses.filter(h => !h.cancel && h.uma); if (hs.filter(h => h.uma.n).length < race.horses.filter(h => !h.cancel).length / 2) return null;
   const ng = hs.filter(h => h.uma.style && h.uma.style.main === "逃げ").map(h => h.num);
   return { ng, lab: ng.length === 0 ? "スローになりやすい" : ng.length >= 2 ? "速くなりやすい" : "ふつう" };
+}
+// 単勝率・連対率・複勝率（本人 2026-11-28「予想に単勝率、複勝率、連対率を入れよう」→「両方」）
+// 今回の見込み: 勝つ確率（evCalc の q＝オッズ6:総合4）から、2着・3着は確率を0.9乗して割り直す形（Harville の直し）で 2着内・3着内を出す。
+//   過去（2025-07〜2026-10、7R以降、確定オッズ、後半で確かめ）: 2着内 見込み 25%→実際 24%・37%→34%・51%→56%、3着内 37%→35%・52%→48%・68%→67%（scratchpad place_calib.py）
+// 過去の成績: h.uma.rec（umabashira.py、2022年からの JRA の成績。除外・取消は数えない）と、今回と同じ芝・ダートの rec_s
+const PLACE_G = 0.9;
+const RATE_NOTE = "今回の見込みは、勝つ確率（オッズから見た勝率と、オッズを見ない総合の印を 6:4 で合わせた物。期待値と同じ）から、2着・3着になる確率を順に積み上げて出しています（2着・3着の時は確率を0.9乗して割り直す、よく使われる直し方）。過去のレース（2025年7月〜2026年10月の後半で確かめ）では、2着内の見込み 25% の馬が実際 24%、51% が 56%、3着内の見込み 37% が 35%、52% が 48% と、ほぼ見込みどおりでした。オッズが動くと変わります。過去の成績は 2022年からの JRA のレースだけ（地方・海外と、それより前は入っていません）。単勝率＝1着の割合、連対率＝2着以内、複勝率＝3着以内。除外・取消は数えず、中止は出走に数えます。";
+const PLACE_C = new Map();
+function placeCalc(race) {   // {馬番: {w, t2, t3}}。勝つ確率が無ければ null
+  const e = evCalc(race); let xs = e ? e.xs.map(x => [x.h.num, x.q]) : null;
+  if (!xs) { const hs = race.horses.filter(h => !h.cancel && h.pb != null); if (hs.length < 2) return null; const s = hs.reduce((a, h) => a + h.pb, 0); xs = hs.map(h => [h.num, h.pb / s]); }
+  const key = race.rid + "|" + xs.map(([n, q]) => n + ":" + q.toFixed(5)).join(",");
+  if (PLACE_C.has(key)) return PLACE_C.get(key);
+  const n = xs.length, p = xs.map(x => x[1]), pg = p.map(v => Math.pow(v, PLACE_G)), sg = pg.reduce((a, b) => a + b, 0);
+  const t2 = [...p], t3 = [...p];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (j === i) continue;
+    const pij = p[i] * pg[j] / (sg - pg[i]); t2[j] += pij; t3[j] += pij;
+    const r3 = sg - pg[i] - pg[j]; if (r3 <= 0) continue;
+    for (let k = 0; k < n; k++) if (k !== i && k !== j) t3[k] += pij * pg[k] / r3; }
+  const out = Object.fromEntries(xs.map(([num], i) => [num, { w: p[i], t2: Math.min(1, t2[i]), t3: Math.min(1, t3[i]) }]));
+  PLACE_C.set(key, out); return out;
+}
+function ratePanel(race) {
+  const pc = placeCalc(race); const hs = race.horses.filter(h => !h.cancel);
+  if (!hs.length || (!pc && !hs.some(h => h.uma && h.uma.rec))) return "";
+  const res = race.result; const pop = h => res ? res.ninki[h.num] : h.ninki;
+  const srt = [...hs].sort((a, c) => pc ? ((pc[c.num] || {}).w || 0) - ((pc[a.num] || {}).w || 0) : a.num - c.num);
+  const r = (k, n) => n ? Math.round(k / n * 100) + "%" : "-";
+  const P = v => v == null ? "-" : v >= 0.095 ? Math.round(v * 100) + "%" : (v * 100).toFixed(1) + "%";
+  const surf = (hs.find(h => h.uma && h.uma.rec_s) || {}).uma?.rec_s?.surf || race.surf;
+  const mk = race.mark || [];
+  return `<div class="panel"><h2>単勝率・連対率・複勝率 <small class="note">今回の見込み（${res ? "確定" : "今"}のオッズ込み）と過去の成績</small></h2>
+    <div class="tw"><table><thead><tr><th>馬</th><th class="r">人</th><th class="r">1着</th><th class="r">2着内</th><th class="r">3着内</th><th class="r">戦績</th><th class="r">単勝率</th><th class="r">連対率</th><th class="r">複勝率</th><th class="r">${esc(surf)}の複勝率</th>${res ? `<th class="r">結果</th>` : ""}</tr></thead><tbody>
+    ${srt.map(h => { const x = pc && pc[h.num]; const c = h.uma && h.uma.rec; const s = h.uma && h.uma.rec_s; const mi = mk.indexOf(h.num); const rk = res && res.rank[h.num];
+      return `<tr><td style="white-space:nowrap">${mi >= 0 && mi < 6 ? MK[mi] : ""}${h.num} ${esc(h.name)}</td><td class="r">${pop(h) ?? ""}</td>
+        <td class="r"><b>${x ? P(x.w) : "-"}</b></td><td class="r">${x ? P(x.t2) : "-"}</td><td class="r">${x ? P(x.t3) : "-"}</td>
+        <td class="r" style="white-space:nowrap">${c && c.n ? `${c.n}戦${c.w}勝` : "記録なし"}</td><td class="r">${c ? r(c.w, c.n) : "-"}</td><td class="r">${c ? r(c.t2, c.n) : "-"}</td><td class="r">${c ? r(c.t3, c.n) : "-"}</td>
+        <td class="r">${s && s.n ? `${r(s.t3, s.n)}<small>(${s.n}戦)</small>` : "-"}</td>${res ? `<td class="r ${rk && rk <= 3 ? "res1" : ""}">${rk ? rk + "着" : "-"}</td>` : ""}</tr>`; }).join("")}
+    </tbody></table></div>
+    <p class="note">${pc ? "並びは今回の勝つ見込みの順。" : `並びは馬番順。${race.r < 7 ? "6R以前は勝つ確率を出していない" : "オッズがまだ無い"}ので、今回の見込みは出していません。`}</p>
+    <details class="cl"><summary>この数字の決め方</summary><p class="note">${RATE_NOTE}</p></details></div>`;
 }
 function umaPanel(race) {
   const hs = race.horses.filter(h => !h.cancel && h.uma).sort((a, c) => a.num - c.num); if (!hs.length) return "";
@@ -1478,6 +1519,7 @@ function renderRace(v, race) {
   </div>
   ${yomiPanel(race, S.data)}
   ${osusumePanel(race)}
+  ${ratePanel(race)}
   ${kotobaPanel(race)}
   ${tanPanel(race)}
   ${juniPanel(race)}
