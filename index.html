@@ -1113,6 +1113,27 @@ function ratePanel(race) {
     <p class="note">${pc ? "並びは今回の勝つ見込みの順。" : `並びは馬番順。${race.r < 7 ? "6R以前は勝つ確率を出していない" : "オッズがまだ無い"}ので、今回の見込みは出していません。`}</p>
     <details class="cl"><summary>この数字の決め方</summary><p class="note">${RATE_NOTE}</p></details></div>`;
 }
+// 展開シナリオ（本人 2026-11-29「2〜4個くらい展開の予想をして精度を上げたい。多角的にレース予想を」→「その形で」）。race.scen は tenkai.py（オッズ無し）
+//   展開シミュの試行（6000回）を「誰が逃げたか × 流れ（前残り／平均／差し）」で分け、起きやすい順に2〜4個。シナリオごとの勝率・3着内率と、全体より上がる馬
+const SCEN_NOTE = "展開シナリオは、展開シミュレーション（オッズを見ない。馬の力・いつもの位置・上がり）を6000回試した結果を、「どの馬が逃げたか」と「流れ（前が残る／平均／差しが届く）」の組み合わせで分けた物です。起きやすさ＝その流れになる割合×その馬が逃げる割合。起きやすい順に、合計が6割を超えるまで（2〜4個）出します。勝ち・3着内の％はそのシナリオになった時の見込み、「浮上」はそのシナリオだと3着内の見込みが全体の1.3倍以上に上がる馬です。流れそのものはレース前の材料ではほとんど読めない（過去の確かめで、いつも『平均』と言うのと同じ当たり方）ので、1つに決め打ちせず、どのシナリオでも上位に来る馬と、シナリオで入れ替わる馬を見るために使ってください。過去の197R（2026年11月）で確かめると、実際に起きたシナリオが分かっていればその上位3頭は3着内 1.59頭（全体の上位3頭は 1.46頭）と中身はありますが、レース前にどれが起きるかは当たらず（出した4つに実際の「逃げ馬×流れ」が入っていたのは 28%）、シナリオごとの上位を合わせて選んでも3着内の拾い方は全体の上位から同じ頭数を選ぶのと変わりませんでした（64% 対 65%）。";
+function scenPanel(race) {
+  const sc = race.scen; if (!sc || !sc.length) return "";
+  const H = Object.fromEntries(race.horses.map(h => [h.num, h])); const nm = n => `${n} ${esc((H[n] || {}).name || "")}`;
+  const FL = { "前残り": "前が残る", "平均": "平均的な流れ", "差し": "差しが届く" };
+  const res = race.result; const it = Object.fromEntries(((race.yomi || {}).items || []).map(i => [i.k, i]));
+  const actLead = it["逃げ"] ? +it["逃げ"].j : null, actFlow = it["決まり手"] ? it["決まり手"].j : null;
+  const rk = n => res && res.rank[n] ? `<small class="${res.rank[n] <= 3 ? "res1" : ""}">${res.rank[n]}着</small>` : "";
+  const P = v => v >= 0.095 ? Math.round(v * 100) + "%" : (v * 100).toFixed(1) + "%";
+  const always = (() => { const c = {}; sc.forEach(x => x.top.slice(0, 3).forEach(([n]) => { c[n] = (c[n] || 0) + 1; })); return Object.keys(c).filter(n => c[n] === sc.length).map(Number); })();
+  const rest = Math.max(0, 1 - sc.reduce((a, x) => a + x.p, 0));
+  return `<div class="panel"><h2>展開シナリオ <small class="note">起きやすい順に${sc.length}つ（オッズ無し）</small></h2>
+    ${sc.map((x, i) => { const hit = actLead === x.lead && actFlow === x.flow;
+      return `<div style="border-left:3px solid ${hit ? "var(--rough)" : "var(--line, #ccc)"};padding:2px 0 2px 8px;margin:6px 0">
+        <p class="tn"><b>シナリオ${i + 1}（${Math.round(x.p * 100)}%）</b> ${nm(x.lead)} が逃げて${FL[x.flow] || x.flow}${hit ? ` <b class="ana">← 実際これ</b>` : ""}</p>
+        <p class="note">3着内の見込み: ${x.top.map(([n, w, t]) => `<b>${n}</b> ${P(t)}${rk(n)}`).join("・")}　勝ち候補 ${[...x.top].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, w]) => `${n}（${P(w)}）`).join("・")}${x.up && x.up.length ? `　<b class="ana">浮上 ${x.up.join("・")}</b>` : ""}</p></div>`; }).join("")}
+    <p class="note">そのほかの展開 ${Math.round(rest * 100)}%。${always.length ? `<b>どのシナリオでも3着内の上位3頭に入る馬: ${always.map(nm).join("・")}</b>。` : "どのシナリオでも上位3頭に入る馬はいません（展開で入れ替わるレース）。"}${res && actLead != null ? `実際は ${nm(actLead)} が逃げて${FL[actFlow] || actFlow || "?"}。` : ""}</p>
+    <details class="cl"><summary>この見方</summary><p class="note">${SCEN_NOTE}</p></details></div>`;
+}
 function umaPanel(race) {
   const hs = race.horses.filter(h => !h.cancel && h.uma).sort((a, c) => a.num - c.num); if (!hs.length) return "";
   const pg = paceGuess(race); const cnt = t => hs.filter(h => h.uma.type && h.uma.type.lab === t).map(h => h.num);
@@ -1520,6 +1541,7 @@ function renderRace(v, race) {
   ${yomiPanel(race, S.data)}
   ${osusumePanel(race)}
   ${ratePanel(race)}
+  ${scenPanel(race)}
   ${kotobaPanel(race)}
   ${tanPanel(race)}
   ${juniPanel(race)}
