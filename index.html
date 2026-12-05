@@ -1134,6 +1134,32 @@ function scenPanel(race) {
     <p class="note">そのほかの展開 ${Math.round(rest * 100)}%。${always.length ? `<b>どのシナリオでも3着内の上位3頭に入る馬: ${always.map(nm).join("・")}</b>。` : "どのシナリオでも上位3頭に入る馬はいません（展開で入れ替わるレース）。"}${res && actLead != null ? `実際は ${nm(actLead)} が逃げて${FL[actFlow] || actFlow || "?"}。` : ""}</p>
     <details class="cl"><summary>この見方</summary><p class="note">${SCEN_NOTE}</p></details></div>`;
 }
+// ハイペースなら／スローペースなら（本人 2026-12-05「ハイペースとスローペース両方の展開予想を立てて…」→「出して」）。race.pace は tenkai.py（オッズ無し）
+//   印は変えない（ペースの展開を足しても印は良くならなかった: kensho/pace_scen.txt）。ペースごとの上位と、そのペースで上がる馬を見せるだけ
+const PACE_NOTE = "ハイペース＝前半が速い流れ、スローペース＝前半が遅い流れ。どちらかは、1コーナーで前の方にいた馬たちの「前半の速さ÷最後600mの速さ」を、同じコース・馬場・クラスの過去のレースの真ん中と比べて決めます（真ん中より前半が速ければハイ）。"
+  + "それぞれの展開で、馬の力・いつもの位置・上がりの効き方を過去のレース（2025年1〜6月、ハイ 791R・スロー 692R）から学び、6000回走らせた見込みです。オッズは見ていません。"
+  + "ハイでもスローでも前にいる馬が有利で、スローの方がその差がずっと大きくなります。ハイだと差し・追い込みの馬が少し上がります。"
+  + "起きやすさは、同じ芝ダ・距離・先行馬の数の過去のレースでハイとスローになった割合です（だいたい半々で、先行馬が多いとハイ寄り）。"
+  + "「上がる馬」は、そのペースの方がもう片方より3着内の見込みが1.25倍以上・5ポイント以上高い馬です。"
+  + "印は今までどおり、全部の展開を起きやすさで混ぜた見込みの順です。過去の3,887Rで確かめると、ペースの展開を足しても◎の3着内は 60.1%→60.0% で変わらず、ペースがレース前に分かったとしても伸びませんでした。なのでこの欄は「どっちになったら誰か」を見るための物です。";
+function pacePanel(race) {
+  const pc = race.pace; if (!pc || !pc.hi) return "";
+  const H = Object.fromEntries(race.horses.map(h => [h.num, h])); const nm = n => `${n} ${esc((H[n] || {}).name || "")}`;
+  const res = race.result; const rk = n => res && res.rank[n] ? `<small class="${res.rank[n] <= 3 ? "res1" : ""}">${res.rank[n]}着</small>` : "";
+  const P = v => v >= 0.095 ? Math.round(v * 100) + "%" : (v * 100).toFixed(1) + "%";
+  const it = ((race.yomi || {}).items || []).find(i => i.k === "流れ"); const m = it && /([+-]?\d+\.\d+)/.exec(it.j || "");
+  const act = m ? (+m[1] < 0 ? "hi" : "sl") : null;
+  const one = (k, lab, p) => { const x = pc[k]; const hit = act === k;
+    return `<div style="border-left:3px solid ${hit ? "var(--rough)" : "var(--line, #ccc)"};padding:2px 0 2px 8px;margin:6px 0">
+      <p class="tn"><b>${lab}なら（起きやすさ ${Math.round(p * 100)}%）</b>${hit ? ` <b class="ana">← 実際これ</b>` : ""}</p>
+      <p class="note">3着内の見込み: ${x.top.map(([n, w, t]) => `<b>${n}</b> ${P(t)}${rk(n)}`).join("・")}　勝ち候補 ${[...x.top].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, w]) => `${n}（${P(w)}）`).join("・")}</p>
+      <p class="note">${x.up && x.up.length ? `<b class="ana">${lab}で上がる馬: ${x.up.map(nm).join("・")}</b>` : `${lab}で目立って上がる馬はいません。`}</p></div>`; };
+  const t3 = k => pc[k].top.slice(0, 3).map(t => t[0]); const both = t3("hi").filter(n => t3("sl").includes(n));
+  return `<div class="panel"><h2>ハイペースなら／スローペースなら <small class="note">ペースごとの予想（オッズ無し）</small></h2>
+    ${one("hi", "ハイペース", pc.p[0])}${one("sl", "スローペース", pc.p[1])}
+    <p class="note">${both.length ? `<b>どちらのペースでも3着内の上位3頭に入る馬: ${both.map(nm).join("・")}</b>。` : "ハイとスローで上位3頭が全部入れ替わるレースです。"}${res && it ? `実際の流れは ${esc(it.j)}。` : ""}</p>
+    <details class="cl"><summary>この見方</summary><p class="note">${PACE_NOTE}</p></details></div>`;
+}
 function umaPanel(race) {
   const hs = race.horses.filter(h => !h.cancel && h.uma).sort((a, c) => a.num - c.num); if (!hs.length) return "";
   const pg = paceGuess(race); const cnt = t => hs.filter(h => h.uma.type && h.uma.type.lab === t).map(h => h.num);
@@ -1542,6 +1568,7 @@ function renderRace(v, race) {
   ${osusumePanel(race)}
   ${ratePanel(race)}
   ${scenPanel(race)}
+  ${pacePanel(race)}
   ${kotobaPanel(race)}
   ${tanPanel(race)}
   ${juniPanel(race)}
