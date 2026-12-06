@@ -872,8 +872,10 @@ const EV_T = 1.5, EV_PMIN = 0.03, EV_A = 1.446, EV_LAM = 0.4;
 const MARU_POP = [4, 6], MARU_EV = 1.0;
 // 期待値1.3〜1.5の段（本人 2026-11-28「期待値1.3までなら買ってもいい」→「1.3〜1.5は単勝だけ」）。final_judge.py の T13 と同じ
 const EV_T13 = 1.3;
-const T13_NOTE = "期待値1.3以上1.5未満の馬（勝つ確率3%以上・強い断層の直下でない）がいれば、その馬の単勝だけ買います（本人 2026-11-28「1.5のままだとほぼ買えない」）。過去（2025年7月〜2026年10月、7R以降、確定オッズ）では、この馬の単勝は 362頭・勝ち14 で 99%（大きい払戻の上位3つを除くと 68%、前半 131%・後半 70%）と、ほぼとんとんです。同じ馬を馬単・ワイドで組むと 74% なので、単勝だけにしています。1.5以上と合わせると 1日2.9R ほど参加し、全体は 146%（上位3つを除くと 110%）でした。";
-const TAN_NOTE = "勝つ確率は、オッズから見た勝率と、総合の印（オッズ・人気なし）から見た勝率を 6:4 で合わせた物です。期待値＝勝つ確率×単勝オッズで、1.0 なら払った分が平均で戻る、1.5 なら 1.5倍で戻る計算です。オッズだけで見るとどの馬も約 0.8（控除の分だけ割に合わない）なので、印がオッズより高く見ている馬だけが 1 を超えます。参加は期待値1.5以上の馬の単勝。過去の確かめ（2025-07〜2026-10、7R以降、初見の114頭）で勝ち8頭・回収 247%（大きい払戻の上位3つを除くと 123%、最長32連敗）。参加するのは1日0.7Rほどで、半分の日は参加なし（勝負しない日）。本命（一番勝ちそうな馬）の期待値はほとんど 0.6〜0.9 で、単勝を買うと回収は 8割ほどです。オッズは発走まで動くので、買う直前の数字で見てください。";
+const T13_NOTE = "期待値1.3以上1.5未満の馬（勝つ確率3%以上・強い断層の直下でない）がいれば、その馬の単勝だけ買います（本人 2026-11-28「1.5のままだとほぼ買えない」）。過去（2025年7月〜2026年10月、7R以降、確定オッズ）では、この馬の単勝は 362頭・勝ち14 で 99%（大きい払戻の上位3つを除くと 68%、前半 131%・後半 70%）と、ほぼとんとんです。決めた後（10/18〜12/06、確定オッズ）は 53頭・1勝・69%。同じ馬を馬単・ワイドで組むと 74% なので、単勝だけにしています。1.5以上と合わせると 1日2.9R ほど参加し、全体は 146%（上位3つを除くと 110%）でした。";
+const EV_WARN = "ここの「期待値」は、総合の印がオッズより強く見ているほど高く出る印の見立てで、返ってくる割合の見込みではありません。12/07 の点検で、印を混ぜた勝つ確率はオッズだけより当たらない（2025年後半・2026年・10/18〜 のどれでも。一番合うのは印を混ぜない時）と分かりました。印がオッズとずれた馬も、勝ち数は市場の見込みどおりでした。過去の回収率（247% など）は、結果を見て境目を選んだ時の数字です。決めた後の 10/18〜12/06（確定オッズ）では、期待値1.5以上 16頭・0勝（見込み 0.7勝）、1.3〜1.5 53頭・69%、総合1位×4〜6番人気 単勝 95%・複勝 48%、本命の単勝 81%。";
+const EV_SHORT = "期待値は印の見立てで、返ってくる割合ではありません（12/07 の点検: 印を混ぜた勝つ確率はオッズだけより当たらない）";
+const TAN_NOTE = "勝つ確率は、オッズから見た勝率と、総合の印（オッズ・人気なし）から見た勝率を 6:4 で合わせた物です。期待値＝勝つ確率×単勝オッズです（勝つ確率が合っていれば 1.5 は 1.5倍で戻る計算ですが、この勝つ確率はオッズだけより当たりません。上の注意）。オッズだけで見るとどの馬も約 0.8（控除の分だけ割に合わない）なので、印がオッズより高く見ている馬だけが 1 を超えます。参加は期待値1.5以上の馬の単勝。過去（2025-07〜2026-10、7R以降、境目を選んだのと同じ114頭）で勝ち8頭・回収 247%（大きい払戻の上位3つを除くと 123%、最長32連敗）。参加するのは1日0.7Rほどで、半分の日は参加なし（勝負しない日）。本命（一番勝ちそうな馬）の期待値はほとんど 0.6〜0.9 で、単勝を買うと回収は 8割ほどです。オッズは発走まで動くので、買う直前の数字で見てください。";
 function evCalc(race) {
   if (race.r < 7) return null;   // 確かめたのは 7R以降だけ（アプリの予想も 7R以降）
   const res = race.result; const od = h => res ? res.odds[h.num] : h.odds;
@@ -891,7 +893,7 @@ function evCalc(race) {
     picks: xs.filter(x => x.ev >= EV_T && x.q >= EV_PMIN && !gk.includes(x.h.num)).sort((a, b) => b.ev - a.ev),
     picks13: xs.filter(x => x.ev >= EV_T13 && x.ev < EV_T && x.q >= EV_PMIN && !gk.includes(x.h.num)).sort((a, b) => b.ev - a.ev) };
 }
-const MARU_NOTE = "期待値1.5以上の馬がいなくても、総合1位（オッズを見ない総合の点数が一番高い馬）が4〜6番人気で、期待値が1.0以上なら、その馬の単勝・複勝で参加します（本人 2026-11-28。東京11R キャピタルSで、4番人気の◎16が勝ったのがきっかけ）。勝つ確率はオッズを6割で混ぜているので、モデルが市場の2倍に見ている馬でも、4〜6番人気だと期待値は1.0前後にしかならず、1.5の決まりには入りません。過去（2025年7月〜2026年10月、7R以降、確定オッズ）では93R（1日0.7Rほど）で、単勝 128%（前半131%・後半125%。大きい払戻の上位3つを除くと89%）、複勝 108%（上位3つを除くと95%）。同じ形のワイドは上位3つを除くと55〜67%なので入れていません。7つの形を試した中で一番良かった物なので、これからのレースの記録で確かめます。";
+const MARU_NOTE = "期待値1.5以上の馬がいなくても、総合1位（オッズを見ない総合の点数が一番高い馬）が4〜6番人気で、期待値が1.0以上なら、その馬の単勝・複勝で参加します（本人 2026-11-28。東京11R キャピタルSで、4番人気の◎16が勝ったのがきっかけ）。勝つ確率はオッズを6割で混ぜているので、モデルが市場の2倍に見ている馬でも、4〜6番人気だと期待値は1.0前後にしかならず、1.5の決まりには入りません。過去（2025年7月〜2026年10月、7R以降、確定オッズ）では93R（1日0.7Rほど）で、単勝 128%（前半131%・後半125%。大きい払戻の上位3つを除くと89%）、複勝 108%（上位3つを除くと95%）。同じ形のワイドは上位3つを除くと55〜67%なので入れていません。7つの形を試した中で一番良かった物です。決めた後（10/18〜12/06、確定オッズ）は 12頭・2勝で 単勝 95%・複勝 48%。勝ち数は市場の見込みとほぼ同じでした（12/07 の点検）。";
 // ---- ステップ制（本人 2026-11-16「すこしシステムを作り直そう」→ 同日「これからは的中率じゃなく回収率で考えよう」） ----
 // 1 単勝・複勝 → 2 ワイド・馬連 → 3 馬単・3連複 → 4 3連単。1戦＝1レース。クリアは戦数と回収率だけ（的中率は参考に見せるだけ）。
 // 自分の記録（STEP_FROM から、その段の券種を買ったレース）でクリアを数え、今のステップを決める。アプリの案の成績も横に並べる（本人の選択「両方を並べる」）。
@@ -982,7 +984,7 @@ const GD_NOTE = "軸馬の減点は、効く3項目（6か月以上の休み明�
 // 発走20分前の最終判定（本人 2026-11-21「レース開始20分前になったら、オッズと人気を更新して買う旨味があるかを最終判定して」）。race.final は final_judge.py が作る
 function finalHtml(race) {
   const f = race.final; if (!f) return "";
-  const hx = x => `${x.num}（${x.pop}番人気・${x.odds}倍・期待値 ${x.ev.toFixed(2)}）`;
+  const hx = x => `${x.num}（${x.pop}番人気・${x.odds}倍・印の期待値 ${x.ev.toFixed(2)}）`;
   return `<div class="fin" style="border:2px solid ${f.go ? "var(--rough)" : "var(--line, #ccc)"};border-radius:8px;padding:6px 10px;margin:4px 0 8px">
     <p class="tn"><b class="${f.go ? "ana" : ""}">最終判定（${esc(f.t)}・馬体重の発表後）: ${f.go ? "参加" : "見送り"}</b></p>
     <p class="tn">本命 ${hx(f.hon)}${f.hon.gd && f.hon.gd.length ? `・<b class="leak">減点（${f.hon.gd.map(esc).join("・")}）</b>` : "・減点なし"}</p>
@@ -1000,7 +1002,7 @@ function finalHtml(race) {
 //   合わせると（強い→馬単＋単勝・弱い→ワイド）: 364%、的中 31/98R、上位3つを除いて179%。しきい値は 25〜32% のどこでも 320〜370% で、30% は切りの良い所
 // 本命に減点がある時は、本命を軸にしない単勝だけ（2026-11-21 の減点の決め方）。見送りなら買わない。20分前より前は今のオッズでの見込みだけ
 const FIT_P = 0.30;
-const FIT_NOTE = "買い方は、そのレースの本命（勝つ確率1位）の強さで選びます。ステップは当たり方・回収を測る目安で、買い方は縛りません。過去の参加レース 98R（2025年7月〜2026年10月、確定オッズ）では、本命の勝つ確率が30%以上のレース（58R）は、本命を2着に置く馬単 穴→本命が 518%（前半 544%・後半 497%、大きい払戻の上位3つを除いても 218%）、単勝（期待値1.5以上）が 386% でした。30%未満のレース（40R）は、本命が崩れて馬単・3連単はほとんど当たらず、一番ましなワイド 本命－穴でも 128%（上位3つを除くと 90%）でした。合わせると 364%、3回に1回くらい（98R中31R）当たります。本命に減点（6か月以上の休み明け・初ダート／初芝・馬体重 ±15kg）がある時は、本命を軸にしない単勝だけにします。";
+const FIT_NOTE = "買い方は、そのレースの本命（勝つ確率1位）の強さで選びます。ステップは当たり方・回収を測る目安で、買い方は縛りません。過去の参加レース 98R（2025年7月〜2026年10月、確定オッズ）では、本命の勝つ確率が30%以上のレース（58R）は、本命を2着に置く馬単 穴→本命が 518%（前半 544%・後半 497%、大きい払戻の上位3つを除いても 218%）、単勝（期待値1.5以上）が 386% でした。30%未満のレース（40R）は、本命が崩れて馬単・3連単はほとんど当たらず、一番ましなワイド 本命－穴でも 128%（上位3つを除くと 90%）でした。合わせると 364%、3回に1回くらい（98R中31R）当たります。本命に減点（6か月以上の休み明け・初ダート／初芝・馬体重 ±15kg）がある時は、本命を軸にしない単勝だけにします。どれも結果を見て選んだ形です（12/07 の点検: 決めた後の 10/18〜12/06 では、期待値1.5以上の馬は 16頭・0勝）。";
 function fitTickets(hon, hp, honGd, ev, ana) {
   if (honGd) return { type: "減点", T: [{ kind: "単勝", cols: [ev] }] };
   if (hp >= FIT_P) return { type: "強い", T: [{ kind: "馬単", cols: [ana, [hon]] }, { kind: "単勝", cols: [ev] }] };
@@ -1024,8 +1026,8 @@ function osusume(race) {
     const y = res ? T.reduce((s, t) => s + t.combos.reduce((u, c) => u + (payOf(race, t.kind, c) || 0), 0), 0) : null;
     const short = T.map(t => `${t.lab}（${t.combos.length}点）`).join("＋") + `　${yen(cost)}`;
     const pc = (hp * 100).toFixed(1);
-    const mw = mx ? `総合1位 ${mx.num} が ${mx.pop}番人気で期待値 ${mx.ev.toFixed(2)}（1.0以上）→ その馬の単勝・複勝。過去の同じ形のレース 93R で 単勝 128%・複勝 108%（大きい払戻の上位3つを除くと 89%・95%）` : "";
-    const w13 = e13.length ? `期待値1.3〜1.5の ${e13.map(x => `${x.num}（${x.pop}番人気・期待値 ${x.ev.toFixed(2)}）`).join("・")} は単勝だけ。過去 362頭で 99%（上位3つを除くと 68%）のとんとんの形` : "";
+    const mw = mx ? `総合1位 ${mx.num} が ${mx.pop}番人気で期待値 ${mx.ev.toFixed(2)}（1.0以上）→ その馬の単勝・複勝。過去の同じ形のレース 93R で 単勝 128%・複勝 108%（大きい払戻の上位3つを除くと 89%・95%）。決めた後の 10/18〜12/06 は 12頭で 単勝 95%・複勝 48%` : "";
+    const w13 = e13.length ? `期待値1.3〜1.5の ${e13.map(x => `${x.num}（${x.pop}番人気・期待値 ${x.ev.toFixed(2)}）`).join("・")} は単勝だけ。過去 362頭で 99%（上位3つを除くと 68%）のとんとんの形。決めた後の 10/18〜12/06 は 53頭で 69%` : "";
     const extra = [w13, mw].filter(Boolean);
     const why = !ev.length ? extra.join("。加えて、")
       : (fit.type === "減点" ? `本命 ${hon} に減点（${gd.join("・")}）があるので、本命を軸にしない単勝だけ`
@@ -1053,8 +1055,9 @@ function osusumePanel(race) {
   return `<div class="panel" style="border:2px solid ${o.go ? "var(--rough)" : "var(--line, #ccc)"}"><h2>おすすめの買い方 <small class="note">${o.fin ? `${esc(race.final.t)}（馬体重の発表後）に決定` : "まだ決まっていません"}</small></h2>
     <p class="tn"><b class="${o.go ? "ana" : ""}" style="font-size:1.15em">${esc(o.short)}</b>${o.y != null ? `・<b class="${o.y ? "res1" : ""}">${o.y ? "払戻 " + yen(o.y) : "外れ"}</b>` : ""}</p>
     <p class="note">${esc(o.why)}</p>
+    ${o.go || o.pre ? `<p class="note">${EV_SHORT}</p>` : ""}
     ${o.go && !race.result ? `<div class="quick">${o.T.map((t, i) => `<button data-q="osu:${i}" class="${i ? "" : "primary"}">${esc(t.kind)}を買い目に入れる</button>`).join("")}</div>` : ""}
-    <details class="cl"><summary>この買い方の決め方</summary><p class="note">${FIT_NOTE}</p><p class="note">${T13_NOTE}</p><p class="note">${MARU_NOTE}</p></details></div>`;
+    <details class="cl"><summary>この買い方の決め方</summary><p class="note">${EV_WARN}</p><p class="note">${FIT_NOTE}</p><p class="note">${T13_NOTE}</p><p class="note">${MARU_NOTE}</p></details></div>`;
 }
 // 馬ごとのくわしい情報（本人 2026-11-22「馬柱、馬の好馬体重、馬の走りのタイプ（瞬発型なのか耐久型なのか）、得意な脚質など」）。h.uma は umabashira.py → app_data.py
 // 確かめ（2025-07〜2026-11、8頭以上、kensho/uma_bt*.py）: どれも人気・オッズにほぼ入っていて、買い方は変えない（情報として出すだけ）
@@ -1178,15 +1181,15 @@ function umaPanel(race) {
 const KT_NOTE = "展開・能力・適性・枠の言葉は、どれもオッズと人気を見ずに作っています（要素ごとの印・展開シミュレーション・馬柱・コースの過去のレース）。"
   + "能力＝要素ごとの印の「強さ」（過去のレースの内容）。適性＝距離・コース・今日の馬場の印。展開＝逃げる見込み・いつもの位置・走りのタイプと、流れの見込み。"
   + "コースの傾向は 2022年からの同じコース（場・芝ダ・距離・内外回り）のレースです。確かめると、コースの「前が残るか差しが届くか」は年をまたいで続きましたが（相関 0.83）、「内枠有利・外枠有利」は年で入れ替わりやすく（0.39）、人気を除くと差が残りませんでした。なので枠は、差が大きい時だけ選ぶ理由に入れ、ほかは「枠」の欄に書くだけです。"
-  + "妙味は、今のオッズと見込みの勝率から出す期待値（1.5以上＝妙味あり、1.0〜1.5＝少し、1番〜3番人気で0.8未満＝人気しすぎ）。7R より前は期待値を確かめていないので、人気とオッズだけ出します。"
+  + "印とオッズのずれは、今のオッズと見込みの勝率から出す期待値で分けています（1.5以上＝印がかなり強く見る、1.0〜1.5＝印が少し強く見る、1〜3番人気で0.8未満＝印が人気より弱く見る）。12/07 の点検で、印を混ぜた勝つ確率はオッズだけより当たらず、印がオッズとずれた馬も勝ち数は市場の見込みどおりでした。ずれは「印とオッズがどう違うか」の目安で、得をする目安ではありません。7R より前は期待値を確かめていないので、人気とオッズだけ出します。"
   + "読みはレースの後に答え合わせします（逃げ・流れ・決まり手・位置・印の馬・見落とした馬）。当たり外れでなく、どの読みが合って、どの読みが外れたかを見るためです。";
 function myomi(race, h) {
   const res = race.result; const od = res ? res.odds[h.num] : h.odds; const pop = res ? res.ninki[h.num] : h.ninki;
   if (!od) return null;
   const e = evCalc(race); const x = e && e.xs.find(x => x.h.num === h.num);
   let lab = null, txt = `${pop}番人気・${od}倍`;
-  if (x) { lab = x.ev >= 1.5 ? "妙味あり" : x.ev >= 1.0 ? "妙味は少し" : pop <= 3 && x.ev < 0.8 ? "人気しすぎ" : "妙味なし";
-    txt += `・勝つ見込み ${(x.q * 100).toFixed(1)}%・期待値 ${x.ev.toFixed(2)}`; }
+  if (x) { lab = x.ev >= 1.5 ? "印がかなり強く見る" : x.ev >= 1.0 ? "印が少し強く見る" : pop <= 3 && x.ev < 0.8 ? "印が人気より弱く見る" : "印とオッズが近い";
+    txt += `・勝つ見込み ${(x.q * 100).toFixed(1)}%・印の期待値 ${x.ev.toFixed(2)}`; }
   const k = h.kt; let gap = "";
   if (k && k.mk && pop >= 6) gap = "印のわりに人気が無い";
   else if (k && !k.mk && pop <= 3) gap = "人気だが印は回さない（人気に逆らう）";
@@ -1197,15 +1200,15 @@ function kotobaPanel(race) {
   const H = n => race.horses.find(h => h.num === n);
   const hs = kt.order.map(H).filter(h => h && !h.cancel && h.kt);
   const mm = hs.map(h => ({ h, m: myomi(race, h) })).filter(x => x.m);
-  const good = mm.filter(x => x.m.lab === "妙味あり"), over = mm.filter(x => x.m.lab === "人気しすぎ"), gap = mm.filter(x => x.m.gap && x.m.lab !== "人気しすぎ" && x.m.lab !== "妙味あり");
+  const good = mm.filter(x => x.m.lab === "印がかなり強く見る"), over = mm.filter(x => x.m.lab === "印が人気より弱く見る"), gap = mm.filter(x => x.m.gap && x.m.lab !== "印が人気より弱く見る" && x.m.lab !== "印がかなり強く見る");
   const vb = v => v === "選ぶ" ? "" : v === "消し" ? `<b class="leak">消し</b>` : `<small>選ばない</small>`;
   const li = xs => `<ul class="kt">${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   return `<div class="panel"><h2>予想の言語化 <small class="note">キモ・展開・能力・適性・枠・選ぶ理由と選ばない理由</small></h2>
     <p class="note">印は朝のデータだけの印です。レースの後の答え合わせも、この朝の読みでします。</p>
     <p class="tn"><b>予想のキモ</b></p>${li(kt.kimo)}
-    ${mm.length ? `<p class="tn"><b>オッズとの妙味</b>${race.result ? "（確定オッズ）" : ""}</p><ul class="kt">
-      ${good.length ? `<li><b class="ana">妙味あり</b> ${good.map(x => `${x.h.num}${x.h.kt.mk}（${esc(x.m.txt)}）`).join("・")}</li>` : `<li>期待値1.5以上の馬はいない${race.r < 7 ? "（7R より前は期待値を出していない）" : ""}</li>`}
-      ${over.length ? `<li><b class="leak">人気しすぎ</b> ${over.map(x => `${x.h.num}${x.h.kt.mk}（${esc(x.m.txt)}）`).join("・")}</li>` : ""}
+    ${mm.length ? `<p class="tn"><b>印とオッズのずれ</b>${race.result ? "（確定オッズ）" : ""}</p><ul class="kt">
+      ${good.length ? `<li><b class="ana">印がかなり強く見る</b> ${good.map(x => `${x.h.num}${x.h.kt.mk}（${esc(x.m.txt)}）`).join("・")}</li>` : `<li>期待値1.5以上の馬はいない${race.r < 7 ? "（7R より前は期待値を出していない）" : ""}</li>`}
+      ${over.length ? `<li><b class="leak">印が人気より弱く見る</b> ${over.map(x => `${x.h.num}${x.h.kt.mk}（${esc(x.m.txt)}）`).join("・")}</li>` : ""}
       ${gap.map(x => `<li>${x.h.num}${x.h.kt.mk}: ${esc(x.m.gap)}（${x.m.pop}番人気）</li>`).join("")}</ul>` : ""}
     <details class="cl" open style="min-width:0"><summary>展開の読み</summary>${li(kt.tenkai)}</details>
     ${kt.course && kt.course.length ? `<details class="cl" style="min-width:0"><summary>コースの傾向${kt.same && kt.same.length ? "・同じレースの過去" : ""}</summary>${li(kt.course)}${kt.same && kt.same.length ? li(kt.same) : ""}</details>` : ""}
@@ -1236,7 +1239,7 @@ function yomiPanel(race, day) {
       見落としの「印の順位の差」は、3着内の見込みが10%以上あった馬。印の外からは1レース1頭ほど来るのが見込みどおりで、読み違いとは言えません。「能力の読み違い」は見込み10%未満の馬が来た時だけです。</p></details>` : ""}</div>`;
 }
 const gapLab = r => r >= 3 ? "評価が大きく分かれる" : r >= 2.5 ? "強い断層" : "断層";
-const evTxt = x => `勝つ確率 ${(x.q * 100).toFixed(x.q < 0.1 ? 1 : 0)}%・${x.od}倍 → 期待値 <b>${x.ev.toFixed(2)}</b>`;
+const evTxt = x => `勝つ確率 ${(x.q * 100).toFixed(x.q < 0.1 ? 1 : 0)}%・${x.od}倍 → 印の期待値 <b>${x.ev.toFixed(2)}</b>`;
 function tanPanel(race) {   // レース画面の一番上: 参加／見送り、本命、今のステップの案
   const e = evCalc(race); if (!e) return "";
   const res = race.result; const H = e.hon; const cs = curStep(); const n = S.stepView || cs; const st = STEPS[n - 1]; const pl = stepPlan(race, n);
@@ -1248,6 +1251,7 @@ function tanPanel(race) {   // レース画面の一番上: 参加／見送り�
       return (n >= 2 && H.h.gd && H.h.gd.length && i === 0 ? `<p class="note"><b class="leak">本命に減点あり → この券は見送りの目安</b></p>` : "") + `<p class="tn"><b>${esc(t.lab)}</b> ${colTxt(t)}　${t.combos.length}点 ${yen(t.combos.length * 100)}${y != null ? `・<b class="${y ? "res1" : ""}">${y ? "払戻 " + yen(y) : "外れ"}</b>` : ""}</p>`
         + (res ? "" : `<div class="quick"><button data-q="step:${n}:${i}" class="${i ? "" : "primary"}">${esc(t.lab)}を買い目に入れる</button></div>`); }).join("") : "";
   return `<div class="panel tan">${race.final ? `<details class="cl"><summary>最終判定のくわしい数字</summary>${finalHtml(race)}</details>` : ""}<h2>${race.final && !res ? "今のオッズでは " : ""}${e.picks.length || e.picks13.length || e.maruGo ? `<b class="ana">参加</b>${e.picks.length ? "" : e.picks13.length ? "（期待値1.3〜1.5の単勝）" : "（総合1位の単勝・複勝）"}` : "見送り"} <small class="note">${race.final && !res ? "最終判定の後に動いたオッズでの計算。買うのは上のおすすめ" : `期待値1.3以上の馬がいるか、総合1位が4〜6番人気で期待値1.0以上のレースだけ（${res ? "確定" : "今"}のオッズ）`}</small></h2>
+    <p class="note"><b class="leak">注意</b> ${EV_SHORT}</p>
     ${e.picks13.length ? `<p class="tn"><b class="ana">期待値1.3〜1.5（単勝だけ）</b> ${e.picks13.map(x => `${x.h.num} ${esc(x.h.name)}（${x.p}番人気・${evTxt(x)}${rkTxt(x)}）`).join("・")}</p>` : ""}
     <p class="tn">${e.maruGo ? `<b class="ana">総合1位 ${e.maru.h.num} ${esc(e.maru.h.name)}</b>` : `総合1位 ${e.maru.h.num} ${esc(e.maru.h.name)}`} ${e.maru.p}番人気・${evTxt(e.maru)}${rkTxt(e.maru)}${e.maruGo ? "　→ 単勝・複勝で参加" : `　<small class="note">（4〜6番人気で期待値1.0以上なら単勝・複勝で参加）</small>`}</p>
     <p class="tn"><b>本命 ${H.h.num} ${esc(H.h.name)}</b> ${H.p}番人気・${evTxt(H)}（${H.ev >= 1 ? "割に合う" : "割に合わない"}）${rkTxt(H)}${gdTxt(H.h)}${H.p === 1 ? `<br><small class="note">1番人気なので勝ち馬にはせず、2着の軸に使う（本人 2026-11-16。1着で買う形は過去 47〜70%、2着に置く形は 159〜351%）</small>` : ""}</p>
@@ -1257,7 +1261,7 @@ function tanPanel(race) {   // レース画面の一番上: 参加／見送り�
     ${e.picks.length ? `<p class="tn"><b class="ana">期待値の高い穴</b> ${pl.ana.map(m => `${m}（${xs[m].p}番人気・期待値 ${xs[m].ev.toFixed(2)}${gapsOf(race).some(g => g.dn === m && g.r >= 2.5) ? "・断層の直下" : ""}${res && res.rank[m] ? "・" + res.rank[m] + "着" : ""}）`).join("・")}</p>
       ${seg}<p class="note">ステップ${n} ${esc(st.name)}（${esc(st.goal)}）: ${esc(st.plan)}</p>${tk}`
       : `<p class="note">期待値1.5以上の馬がいないので、馬単・ワイドなどの案はありません${e.picks13.length || e.maruGo ? "（参加は上の単勝・複勝だけ）" : "。このレースは見送り"}。${near.length ? "次に高い馬: " + near.map(x => `${x.h.num}（${x.p}番人気・期待値 ${x.ev.toFixed(2)}）`).join("・") : ""}</p>`}
-    <details class="cl"><summary>期待値・参加・ステップの案の決め方</summary><p class="note">${TAN_NOTE}</p><p class="note">${T13_NOTE}</p><p class="note">${MARU_NOTE}</p><p class="note">${GD_NOTE}</p><p class="note">ステップの案（回収率で選んだ形。強い断層の直下の馬は消してから、過去の参加 98R）:<br>${STEPS.map(s => `${s.n}. ${esc(s.plan)} — ${STEP_BT[s.n]}`).join("<br>")}<br>オッズの断層は、検討する馬を絞る目安として出すだけで、案は変えません。過去（2023年〜）では、断層 2.5倍以上の直下の馬は毎年 単勝 67〜74%・複勝 73〜79% と、ふつうの馬（77〜83%・78〜80%）より悪い（消し候補）。なので、強い断層（2.5倍以上）の直下の馬は消しにして、参加の判定と穴から外しています（外すと過去の回収は少し上がった）。<br>どれも過去の参加レース 106R で、その券種の形をいくつも試して回収率が一番高かった物です。大きい払戻の数本で回収が大きく動くので、前向きの記録で確かめます。</p></details></div>`;
+    <details class="cl"><summary>期待値・参加・ステップの案の決め方</summary><p class="note">${EV_WARN}</p><p class="note">${TAN_NOTE}</p><p class="note">${T13_NOTE}</p><p class="note">${MARU_NOTE}</p><p class="note">${GD_NOTE}</p><p class="note">ステップの案（回収率で選んだ形。強い断層の直下の馬は消してから、過去の参加 98R）:<br>${STEPS.map(s => `${s.n}. ${esc(s.plan)} — ${STEP_BT[s.n]}`).join("<br>")}<br>オッズの断層は、検討する馬を絞る目安として出すだけで、案は変えません。過去（2023年〜）では、断層 2.5倍以上の直下の馬は毎年 単勝 67〜74%・複勝 73〜79% と、ふつうの馬（77〜83%・78〜80%）より悪い（消し候補）。なので、強い断層（2.5倍以上）の直下の馬は消しにして、参加の判定と穴から外しています（外すと過去の回収は少し上がった）。<br>どれも過去の参加レース 106R で、その券種の形をいくつも試して回収率が一番高かった物です。大きい払戻の数本で回収が大きく動くので、前向きの記録で確かめます。</p></details></div>`;
 }
 function tanSummary(rs) {
   if (!rs.some(r => evCalc(r))) return "";
