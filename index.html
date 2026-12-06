@@ -1559,8 +1559,8 @@ function renderRace(v, race) {
   v.innerHTML = `<div class="panel">
     <div class="nav"><button class="back" id="back">← 一覧</button><span class="navs">${prev ? `<button data-go="${prev.rid}">‹ ${esc(prev.place)}${prev.r}R</button>` : ""}${nxt ? `<button data-go="${nxt.rid}">${esc(nxt.place)}${nxt.r}R ›</button>` : ""}</span></div>
     <div class="rh">${pcBox(race)}<div><h3>${race.post} ${esc(race.place)}${race.r}R ${esc(race.title)}</h3>
-      <p class="note">${race.surf}${race.dist}m・${race.heads}頭${pOf(race) != null ? "・左は三連複が1万円以上になる確率（平均 36%）" : ""}${race.now ? `・${esc(race.odds_time.slice(11, 16))} のオッズ` : ""}</p></div></div>
-    ${res ? `<p class="note"><b class="res1">結果 ${res.top3.join("-")}</b>（${res.top3.map(n => res.ninki[n]).join("-")}人気）・馬場 ${esc(res.going)}</p>${payTable(res)}` : ""}
+      <p class="note">${race.surf}${race.dist}m・${race.heads}頭${pOf(race) != null ? "・左は三連複が1万円以上になる確率（平均 36%）" : ""}${race.now ? `・${esc(race.odds_time.slice(11, 16))} のオッズ` : ""}${race.wind ? `・直線の風（予報）${esc(race.wind)}` : ""}</p></div></div>
+    ${res ? `<p class="note"><b class="res1">結果 ${res.top3.join("-")}</b>（${res.top3.map(n => res.ninki[n]).join("-")}人気）・馬場 ${esc(res.going)}${res.wind ? "・直線 " + esc(res.wind) : ""}</p>${payTable(res)}` : ""}
     ${badBaba(race) ? `<p class="warn">${esc(badBaba(race))}</p>` : ""}
     ${S.kekkaMsg ? `<p class="note">${esc(S.kekkaMsg)}</p>` : ""}
   </div>
