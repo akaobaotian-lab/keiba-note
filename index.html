@@ -576,7 +576,7 @@ function jushoPanel(race) {
 function recoPanel(race) {
   const o = osusume(race);
   if (!o) return race.r < 7 ? `<div class="panel reco"><h2>おすすめの買い目</h2><p class="note">1〜6R は最終判定をしていないので、おすすめの買い目は出していません。</p></div>` : "";
-  const res = race.result; const age = o.fin ? `発走20分前（${esc(race.final.t)}）に決定` : "今のオッズでの見込み。20分前に決まります";
+  const res = race.result; const age = o.fin ? `${esc(race.final.t)}（馬体重の発表後）に決定` : "今のオッズでの見込み。馬体重が出たら決まります";
   if (!o.T || !o.T.length) return `<div class="panel reco"><h2>おすすめの買い目 <small class="note">${age}</small></h2><p class="note"><b>${o.go === false ? "買わない（見送り）" : "なし（今のオッズでは見送りの見込み）"}</b>。期待値1.3以上の馬がいるか、総合1位が4〜6番人気で期待値1.0以上のレースだけ買います。</p></div>`;
   const n = o.T.reduce((s, t) => s + t.combos.length, 0);
   const hit = res && o.y != null ? `<p class="note"><b class="${o.y ? "res1" : "leak"}">${o.y ? `払戻 ${yen(o.y)}（${n}点 ${yen(n * 100)}）` : "外れ"}</b></p>` : "";
@@ -644,8 +644,8 @@ function p10kTag(race) {
 }
 function judgeTag(race) {
   const j = race.judge_morning; if (race.debut) return `<span class="tag mute">新馬</span>`;
-  if (!race.final && !race.result) return `<span class="tag mute">荒れ度は発走20分前に出します</span>`;
-  { const p = pOf(race); if (p != null) return `<span class="tag ${p >= 0.6 ? "rough" : p < 0.3 ? "calm" : "mute"}">1万円以上 ${Math.round(p * 100)}%${race.final && race.final.are != null ? `（${esc(race.final.t)}・発走20分前）` : "（結果の後のオッズ）"}</span>`; }
+  if (!race.final && !race.result) return `<span class="tag mute">荒れ度は馬体重が出たら出します</span>`;
+  { const p = pOf(race); if (p != null) return `<span class="tag ${p >= 0.6 ? "rough" : p < 0.3 ? "calm" : "mute"}">1万円以上 ${Math.round(p * 100)}%${race.final && race.final.are != null ? `（${esc(race.final.t)}・最終判定）` : "（結果の後のオッズ）"}</span>`; }
   if (!j) return "";
   return `<span class="tag ${j.label === "荒れる" ? "rough" : "calm"}" title="荒れる確率 ${Math.round(j.p * 100)}%${j.src === "now" ? "（今のオッズで判定・境目 " + Math.round(j.th * 100) + "%）" : j.src === "are" ? "（オッズを使わない判定・境目 " + Math.round(j.th * 100) + "%）" : "（朝オッズ）・この日" + (j.of ?? "") + "R中" + (j.rank ?? "") + "位"}">${j.label}${j.rank ? " " + j.rank + "位" : ""}</span>`;
 }
@@ -984,7 +984,7 @@ function finalHtml(race) {
   const f = race.final; if (!f) return "";
   const hx = x => `${x.num}（${x.pop}番人気・${x.odds}倍・期待値 ${x.ev.toFixed(2)}）`;
   return `<div class="fin" style="border:2px solid ${f.go ? "var(--rough)" : "var(--line, #ccc)"};border-radius:8px;padding:6px 10px;margin:4px 0 8px">
-    <p class="tn"><b class="${f.go ? "ana" : ""}">最終判定（${esc(f.t)}・発走20分前）: ${f.go ? "参加" : "見送り"}</b></p>
+    <p class="tn"><b class="${f.go ? "ana" : ""}">最終判定（${esc(f.t)}・馬体重の発表後）: ${f.go ? "参加" : "見送り"}</b></p>
     <p class="tn">本命 ${hx(f.hon)}${f.hon.gd && f.hon.gd.length ? `・<b class="leak">減点（${f.hon.gd.map(esc).join("・")}）</b>` : "・減点なし"}</p>
     ${f.maru ? `<p class="tn">${f.maru_go ? `<b class="ana">総合1位の段で参加</b>: ${hx(f.maru)} の単勝・複勝` : `総合1位 ${hx(f.maru)}（4〜6番人気で期待値1.0以上なら単勝・複勝で参加）`}</p>` : ""}
     ${f.picks13 && f.picks13.length ? `<p class="tn"><b class="ana">期待値1.3〜1.5（単勝だけ）</b>: ${f.picks13.map(hx).join("・")}</p>` : ""}
@@ -1041,7 +1041,7 @@ function osusume(race) {
     return { go: true, fin: true, ...o, why: o.why + (goEv ? `。期待値1.5以上: ${f.picks.map(x => `${x.num}（${x.pop}番人気・${x.odds}倍・期待値 ${x.ev.toFixed(2)}）`).join("・")}` : "") };
   }
   if (res) return null;
-  const pl = stepPlan(race, 1); const head = `発走20分前（${t20}）に、その時のオッズ・人気で決めます。`;
+  const pl = stepPlan(race, 1); const head = `馬体重が出たら（発走の約1時間前。出なければ ${t20}）、その時のオッズ・人気で決めます。`;
   const mx0 = pl && pl.e.maruGo ? { num: pl.e.maru.h.num, pop: pl.e.maru.p, ev: pl.e.maru.ev } : null;
   const e130 = pl ? pl.e.picks13.map(x => ({ num: x.h.num, pop: x.p, ev: x.ev })) : [];
   if (!pl || (!pl.go && !mx0 && !e130.length)) return { go: null, fin: false, short: `${t20} に決まる`, why: head + (pl ? "今のオッズでは見送りの見込み。" : "") };
@@ -1050,7 +1050,7 @@ function osusume(race) {
 }
 function osusumePanel(race) {
   const o = osusume(race); if (!o) return "";
-  return `<div class="panel" style="border:2px solid ${o.go ? "var(--rough)" : "var(--line, #ccc)"}"><h2>おすすめの買い方 <small class="note">${o.fin ? `発走20分前（${esc(race.final.t)}）に決定` : "まだ決まっていません"}</small></h2>
+  return `<div class="panel" style="border:2px solid ${o.go ? "var(--rough)" : "var(--line, #ccc)"}"><h2>おすすめの買い方 <small class="note">${o.fin ? `${esc(race.final.t)}（馬体重の発表後）に決定` : "まだ決まっていません"}</small></h2>
     <p class="tn"><b class="${o.go ? "ana" : ""}" style="font-size:1.15em">${esc(o.short)}</b>${o.y != null ? `・<b class="${o.y ? "res1" : ""}">${o.y ? "払戻 " + yen(o.y) : "外れ"}</b>` : ""}</p>
     <p class="note">${esc(o.why)}</p>
     ${o.go && !race.result ? `<div class="quick">${o.T.map((t, i) => `<button data-q="osu:${i}" class="${i ? "" : "primary"}">${esc(t.kind)}を買い目に入れる</button>`).join("")}</div>` : ""}
@@ -1247,7 +1247,7 @@ function tanPanel(race) {   // レース画面の一番上: 参加／見送り�
   const tk = pl && pl.go ? pl.T.map((t, i) => { const y = res ? t.combos.reduce((u, c) => u + (payOf(race, t.kind, c) || 0), 0) : null;
       return (n >= 2 && H.h.gd && H.h.gd.length && i === 0 ? `<p class="note"><b class="leak">本命に減点あり → この券は見送りの目安</b></p>` : "") + `<p class="tn"><b>${esc(t.lab)}</b> ${colTxt(t)}　${t.combos.length}点 ${yen(t.combos.length * 100)}${y != null ? `・<b class="${y ? "res1" : ""}">${y ? "払戻 " + yen(y) : "外れ"}</b>` : ""}</p>`
         + (res ? "" : `<div class="quick"><button data-q="step:${n}:${i}" class="${i ? "" : "primary"}">${esc(t.lab)}を買い目に入れる</button></div>`); }).join("") : "";
-  return `<div class="panel tan">${race.final ? `<details class="cl"><summary>発走20分前の最終判定のくわしい数字</summary>${finalHtml(race)}</details>` : ""}<h2>${race.final && !res ? "今のオッズでは " : ""}${e.picks.length || e.picks13.length || e.maruGo ? `<b class="ana">参加</b>${e.picks.length ? "" : e.picks13.length ? "（期待値1.3〜1.5の単勝）" : "（総合1位の単勝・複勝）"}` : "見送り"} <small class="note">${race.final && !res ? "20分前の判定の後に動いたオッズでの計算。買うのは上のおすすめ" : `期待値1.3以上の馬がいるか、総合1位が4〜6番人気で期待値1.0以上のレースだけ（${res ? "確定" : "今"}のオッズ）`}</small></h2>
+  return `<div class="panel tan">${race.final ? `<details class="cl"><summary>最終判定のくわしい数字</summary>${finalHtml(race)}</details>` : ""}<h2>${race.final && !res ? "今のオッズでは " : ""}${e.picks.length || e.picks13.length || e.maruGo ? `<b class="ana">参加</b>${e.picks.length ? "" : e.picks13.length ? "（期待値1.3〜1.5の単勝）" : "（総合1位の単勝・複勝）"}` : "見送り"} <small class="note">${race.final && !res ? "最終判定の後に動いたオッズでの計算。買うのは上のおすすめ" : `期待値1.3以上の馬がいるか、総合1位が4〜6番人気で期待値1.0以上のレースだけ（${res ? "確定" : "今"}のオッズ）`}</small></h2>
     ${e.picks13.length ? `<p class="tn"><b class="ana">期待値1.3〜1.5（単勝だけ）</b> ${e.picks13.map(x => `${x.h.num} ${esc(x.h.name)}（${x.p}番人気・${evTxt(x)}${rkTxt(x)}）`).join("・")}</p>` : ""}
     <p class="tn">${e.maruGo ? `<b class="ana">総合1位 ${e.maru.h.num} ${esc(e.maru.h.name)}</b>` : `総合1位 ${e.maru.h.num} ${esc(e.maru.h.name)}`} ${e.maru.p}番人気・${evTxt(e.maru)}${rkTxt(e.maru)}${e.maruGo ? "　→ 単勝・複勝で参加" : `　<small class="note">（4〜6番人気で期待値1.0以上なら単勝・複勝で参加）</small>`}</p>
     <p class="tn"><b>本命 ${H.h.num} ${esc(H.h.name)}</b> ${H.p}番人気・${evTxt(H)}（${H.ev >= 1 ? "割に合う" : "割に合わない"}）${rkTxt(H)}${gdTxt(H.h)}${H.p === 1 ? `<br><small class="note">1番人気なので勝ち馬にはせず、2着の軸に使う（本人 2026-11-16。1着で買う形は過去 47〜70%、2着に置く形は 159〜351%）</small>` : ""}</p>
@@ -1270,9 +1270,9 @@ function tanSummary(rs) {
   const short = r => { const pl = stepPlan(r, cs); return pl.T.map(t => `${t.kind} ${colTxt(t)}`).join("＋"); };
   const fins = rs.filter(r => r.final);
   const fgo = fins.filter(r => r.final.go);
-  const finHtml = fins.length ? `<p class="note"><b>発走20分前の最終判定</b>（${fins.length}R 済み）: ${fgo.length ? fgo.map(r => `<button class="pickb" data-rid="${r.rid}">${esc(r.place)}${r.r}R <small>${r.post}</small> <b>参加</b> ${esc((osusume(r) || {}).short || "")}</button>`).join("") : "参加なし"}${fins.length - fgo.length ? `　見送り ${fins.length - fgo.length}R` : ""}</p>` : "";
+  const finHtml = fins.length ? `<p class="note"><b>最終判定</b>（${fins.length}R 済み）: ${fgo.length ? fgo.map(r => `<button class="pickb" data-rid="${r.rid}">${esc(r.place)}${r.r}R <small>${r.post}</small> <b>参加</b> ${esc((osusume(r) || {}).short || "")}</button>`).join("") : "参加なし"}${fins.length - fgo.length ? `　見送り ${fins.length - fgo.length}R` : ""}</p>` : "";
   return `<div class="row"><span class="lab">今日の参加レース（レースに合う買い方）</span>${finHtml}
-    ${up.length ? `<p class="note">まだ20分前の判定前（今のオッズでの見込み。オッズが動くと変わります）:</p><div class="quick">${up.map(r => `<button class="pickb" data-rid="${r.rid}">${esc(r.place)}${r.r}R <small>${r.post}</small> <b>${esc((osusume(r) || {}).pre || short(r))}</b>${(e => e && e.hon.h.gd && e.hon.h.gd.length ? ` <small>本命に減点</small>` : "")(evCalc(r))}</button>`).join("")}</div>`
+    ${up.length ? `<p class="note">まだ最終判定の前（今のオッズでの見込み。オッズが動くと変わります）:</p><div class="quick">${up.map(r => `<button class="pickb" data-rid="${r.rid}">${esc(r.place)}${r.r}R <small>${r.post}</small> <b>${esc((osusume(r) || {}).pre || short(r))}</b>${(e => e && e.hon.h.gd && e.hon.h.gd.length ? ` <small>本命に減点</small>` : "")(evCalc(r))}</button>`).join("")}</div>`
       : `<span class="note">${!dn.length ? "<b>今日は勝負しない日</b>（" + (left ? "今のオッズでは" : "") + "期待値1.3以上の馬も、4〜6番人気で期待値1.0以上の総合1位もいない）。" : "これから走るレースにはいません。"}${left ? "オッズが動くと変わります。" : ""}</span>`}
     ${P.length ? `<p class="note">終わった参加レースで、ステップ${cs}（${esc(st.name)}）の案どおり買っていたら（ステップの目安）: ${P.length}戦・<b class="${y > c ? "res1" : ""}">回収 ${pct(y, c)}</b>（${yen(c)} → ${yen(y)}）</p>` : ""}</div>`;
 }
@@ -1354,7 +1354,7 @@ function pcBox(r) {
   const p = pOf(r);
   if (p != null) return `<span class="pc ${p >= 0.595 ? "rough" : p < 0.3 ? "calm" : "mute"}" title="三連複が1万円以上になる確率。1勝クラス以上の平均は36%"><b>${Math.round(p * 100)}</b><small>%</small></span>`;
   if (r.debut) return `<span class="pc word mute">新馬</span>`;
-  return `<span class="pc word mute" title="荒れ度は発走20分前に出します">${r.result ? "—" : "待ち"}</span>`;
+  return `<span class="pc word mute" title="荒れ度は馬体重が出たら出します">${r.result ? "—" : "待ち"}</span>`;
 }
 function byTime(rs) { return rs.slice().sort((a, b) => (postMin(a) - postMin(b)) || (a.rid < b.rid ? -1 : 1)); }
 
@@ -1411,7 +1411,7 @@ function renderYoso() {
       ${asaCtl()}
       ${juniSummary(rs)}
       ${dayBets.length ? `<p class="mine ${dayRet ? "hit" : ""}">この日の記録 ${dayBets.length}件 ${yen(dayCost)}${settled.length ? `　結果が出た分 ${yen(settledCost)} → ${yen(dayRet)}` : ""}</p>` : ""}
-      <details class="cl"><summary>数字の読み方</summary><p class="note">${esc(S.data.ds)}　${rs.length}R。<b>荒れ度（左の数字）とおすすめの買い方は、発走20分前の最終判定の時のオッズ・人気で決めます。それまでは「待ち」です。</b>並びの「取得した順」は、20分前の判定が済んだレース → 馬体重が出たレース → それ以外（発走の早い順）→ 終わったレース（新しい順）。${hasP ? "<b>左の大きい数字は、三連複が1万円以上になる確率（1勝クラス以上の平均 36%、過去では 60〜70% と出たレースの61%、70%以上の83%が実際に1万円以上）。</b>" : "荒れ度は、印とオッズのずれで決まるので、発走前のオッズで出し直したレース（「今」の付いたレース）にだけ出します。それまでは「待ち」です。"}作業1の買い目の人気順は朝のオッズなので、買う時の人気が変わっていたら合わせてください。${S.data.now_time ? `<b>「今」の付いたレースは ${esc(S.data.now_time.slice(11, 16))} 頃のオッズで印・荒れ方・作業1を出し直しています（荒れ方もオッズで判定）。</b>` : ""}${S.data.fixed ? "予想の固定 " + esc(S.data.fixed) : ""}</p></details>
+      <details class="cl"><summary>数字の読み方</summary><p class="note">${esc(S.data.ds)}　${rs.length}R。<b>荒れ度（左の数字）とおすすめの買い方は、最終判定（馬体重が出た時。出なければ発走20分前）の時のオッズ・人気で決めます。それまでは「待ち」です。</b>並びの「取得した順」は、最終判定が済んだレース → 馬体重が出たレース → それ以外（発走の早い順）→ 終わったレース（新しい順）。${hasP ? "<b>左の大きい数字は、三連複が1万円以上になる確率（1勝クラス以上の平均 36%、過去では 60〜70% と出たレースの61%、70%以上の83%が実際に1万円以上）。</b>" : "荒れ度は、印とオッズのずれで決まるので、発走前のオッズで出し直したレース（「今」の付いたレース）にだけ出します。それまでは「待ち」です。"}作業1の買い目の人気順は朝のオッズなので、買う時の人気が変わっていたら合わせてください。${S.data.now_time ? `<b>「今」の付いたレースは ${esc(S.data.now_time.slice(11, 16))} 頃のオッズで印・荒れ方・作業1を出し直しています（荒れ方もオッズで判定）。</b>` : ""}${S.data.fixed ? "予想の固定 " + esc(S.data.fixed) : ""}</p></details>
     </div>
     ${list.map(r => {
       const mb = myBets(r); const cost = mb.reduce((s, b) => s + b.cost, 0);
