@@ -155,6 +155,8 @@ ul.kt { margin: 2px 0 8px; padding-left: 1.2em; line-height: 1.6; font-size: .9r
 .jf ol { margin: 2px 0 0; padding-left: 1.3em; }
 .jf li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jl { font-size: .84rem; line-height: 1.6; margin: 0; }
+.tkf { color: var(--accent); }
+.tks { color: var(--muted); }
 @media (max-width: 460px) { .jfs { grid-template-columns: 1fr; } .jf li { white-space: normal; } }
 .why b { display: inline-block; width: 1.3em; }
 .story .why b { width: auto; margin-right: .3em; }
@@ -1300,6 +1302,32 @@ function bindTanAll(v) {
     for (const ds of S.days || []) { if (m) m.textContent = `読んでいます ${++i}/${S.days.length}`; await getDay(ds); }
     render(); };
 }
+// ---- 朝の時計の速さ（本人 2026-12-12「朝の時計の速さをアプリに出して」）。データは PC の tokei.py → app_data.py が S.data.tokei に載せる
+const TOKEI_NOTE = "1〜7R の勝ちタイムを、同じ場・芝ダ・距離・クラスのふつう（2022年から）と比べた、1000mあたりの秒です。レースごとの数字は ＋＝遅い・－＝速い。"
+  + "速い／ふつう／遅いは、馬場の発表（良・稍重・重・不良）のわりにどうかで、2022年からの日を3つに等分して分けています。"
+  + "朝の速さは、その後のレースにも7割くらい続きます。ダートは、朝が速い日は 8R〜 で前・内の馬が、遅い日は外の馬が見込みより来る向きがありました（2022〜26年）。"
+  + "ただ、決めた後のレース（10/18〜）では確かめ切れていないので、印には入れていません（12/12 の点検）。前が残る・内が来るといった傾向そのものは、朝のレースからはほとんど分かりません。";
+const GNAME = { 良: "良", 稍: "稍重", 重: "重", 不: "不良" };
+function tkSec(v) { return v == null ? "—" : Math.abs(v) < 0.05 ? "ふつうと同じ" : v < 0 ? `${Math.abs(v).toFixed(1)}秒速い` : `${v.toFixed(1)}秒遅い`; }
+function tkLine(place, surf, x) {
+  const a = x.asa; const sn = surf === "ダ" ? "ダート" : "芝";
+  const head = a ? `<b>${esc(place)} ${sn}</b>: 1〜7R（${a.n}R）は 1000mあたり ${tkSec(a.dev)}${a.kubun ? `・発表のわりに <b class="${a.kubun === "速い" ? "tkf" : a.kubun === "遅い" ? "tks" : ""}">${a.kubun}</b>` : "（1Rだけなので速い・遅いはまだ出しません）"}`
+    : `<b>${esc(place)} ${sn}</b>: 1〜7R の結果はまだありません`;
+  const tilt = a && a.kubun && surf === "ダ" ? (a.kubun === "速い" ? "。ダートの速い日は前・内が来る向き（確かめ中）" : a.kubun === "遅い" ? "。ダートの遅い日は外が来る向き（確かめ中）" : "") : "";
+  const rs = x.races.map(r => `${r.r}R ${r.dist}m ${GNAME[r.going] || esc(r.going)} ${r.dev > 0 ? "+" : ""}${r.dev.toFixed(1)}`).join("　");
+  return `${head}${tilt}<br><small class="note">${rs}</small>`;
+}
+function tokeiSummary() {
+  const T = S.data.tokei; if (!T) return "";
+  const ks = Object.keys(T).sort(); const sm = ks.filter(k => T[k].asa && T[k].asa.kubun).map(k => `${esc(k.split("|")[0])}${k.split("|")[1]} ${T[k].asa.kubun}`);
+  return `<details class="cl"><summary>朝の時計の速さ${sm.length ? "　" + sm.join("・") : ""}</summary>
+    <p class="jl">${ks.map(k => tkLine(...k.split("|"), T[k])).join("<br>")}</p><p class="note">${TOKEI_NOTE}</p></details>`;
+}
+function tokeiPanel(race) {
+  const T = S.data && S.data.tokei; const x = T && T[race.place + "|" + race.surf]; if (!x) return "";
+  return `<div class="panel"><h2>朝の時計の速さ</h2><p class="jl">${tkLine(race.place, race.surf, x)}</p>
+    <details class="cl"><summary>見方</summary><p class="note">${TOKEI_NOTE}</p></details></div>`;
+}
 function juniSummary(rs) {
   const J = S.data.juni; if (!J) return "";
   const t = rs.filter(r => r.juni && r.juni.target);
@@ -1414,6 +1442,7 @@ function renderYoso() {
       ${tanSummary(rs)}
       ${asaCtl()}
       ${juniSummary(rs)}
+      ${tokeiSummary()}
       ${dayBets.length ? `<p class="mine ${dayRet ? "hit" : ""}">この日の記録 ${dayBets.length}件 ${yen(dayCost)}${settled.length ? `　結果が出た分 ${yen(settledCost)} → ${yen(dayRet)}` : ""}</p>` : ""}
       <details class="cl"><summary>数字の読み方</summary><p class="note">${esc(S.data.ds)}　${rs.length}R。<b>荒れ度（左の数字）とおすすめの買い方は、最終判定（馬体重が出た時。出なければ発走20分前）の時のオッズ・人気で決めます。それまでは「待ち」です。</b>並びの「取得した順」は、最終判定が済んだレース → 馬体重が出たレース → それ以外（発走の早い順）→ 終わったレース（新しい順）。${hasP ? "<b>左の大きい数字は、三連複が1万円以上になる確率（1勝クラス以上の平均 36%、過去では 60〜70% と出たレースの61%、70%以上の83%が実際に1万円以上）。</b>" : "荒れ度は、印とオッズのずれで決まるので、発走前のオッズで出し直したレース（「今」の付いたレース）にだけ出します。それまでは「待ち」です。"}作業1の買い目の人気順は朝のオッズなので、買う時の人気が変わっていたら合わせてください。${S.data.now_time ? `<b>「今」の付いたレースは ${esc(S.data.now_time.slice(11, 16))} 頃のオッズで印・荒れ方・作業1を出し直しています（荒れ方もオッズで判定）。</b>` : ""}${S.data.fixed ? "予想の固定 " + esc(S.data.fixed) : ""}</p></details>
     </div>
@@ -1575,6 +1604,7 @@ function renderRace(v, race) {
   ${pacePanel(race)}
   ${kotobaPanel(race)}
   ${tanPanel(race)}
+  ${tokeiPanel(race)}
   ${juniPanel(race)}
   ${storyPanel(race, pop)}
   ${jushoPanel(race)}
