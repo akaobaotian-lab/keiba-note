@@ -1500,8 +1500,11 @@ function bindAsa(v) { const b = v.querySelector("#asabtn"); if (b) b.onclick = (
 // 今日の分で 12:00〜16:40 の間、今のオッズでの出し直しが20分以上前なら頼む。誰かが15分以内に頼んでいれば頼まない
 async function autoRefresh() {
   const ck = clock(); if (!cfg()?.token || !S.data || S.data.ds !== ck.ds || ck.hm < 12 * 60 || ck.hm > 16 * 60 + 40 || S.busy) return;
+  // PC が作った日（by が cloud でない）は頼まない。PC（odds_log.py）が自分で出し直し・最終判定をする（2026-12-12）。
+  //   ここで頼むとクラウドが別の印で作り直して by=cloud を付け、PC の印と最終判定がアプリから消えていた（12/05・12/06・12/12）
+  if (PC_DAY(S.data)) return;
   const t = S.data.now_time ? new Date(S.data.now_time.replace(" ", "T") + "+09:00") : null;
-  const lacks = !S.data.races.some(r => r.now && r.horses.some(h => h.ft));   // 要素ごとの印の無い古い形の予想（PC が載せた物など）は新しくても出し直す
+  const lacks = !S.data.races.some(r => r.now && r.horses.some(h => h.ft));   // 要素ごとの印の無い古い形の予想は新しくても出し直す
   if (t && Date.now() - t < 20 * 60000 && !lacks) return;
   const cur = await ghRead("requests/yoso.json").catch(() => null);
   if (cur?.data?.at && Date.now() - new Date(cur.data.at) < 15 * 60000) return;
@@ -1529,8 +1532,12 @@ async function autoKekka() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { autoRefresh(); autoKekka(); } });
 setInterval(() => { if (!document.hidden) { autoRefresh(); autoKekka(); } }, 5 * 60000);
 // 予想の出し直しを頼んで、days/<日付>.json が変わるまで待つ（今＝5〜10分、朝＝20〜30分）
+function PC_DAY(d) { return !!(d && d.races && d.races.length && d.by !== "cloud"); }   // PC が作って載せた日（クラウドの出し直しはしない。2026-12-12）
 async function askYoso(mode, ds, auto) {
   const name = (auto ? "自動の" : "") + (mode === "asa" ? "予想づくり" : "今のオッズでの出し直し");
+  if (PC_DAY(S.cache[ds] || (S.data && S.data.ds === ds ? S.data : null))) {
+    S.kekkaMsg = "この日は PC が作った予想です。今のオッズでの出し直しと最終判定は PC が自動で行うので、GitHub には頼みません（頼むと別の印で作り直されて、PC の印と最終判定が消えるため）。"; render(); return;
+  }
   try { await ask("yoso", { day: ds.replaceAll("-", ""), mode }, `${name} ${ds}`); }
   catch (e) { S.kekkaMsg = "頼めませんでした（" + (e.code || e.message) + "）"; render(); return; }
   const sig = d => d ? (d.now_time || "") + "|" + (d.fixed || "") + "|" + d.races.length : "";
