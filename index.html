@@ -827,9 +827,33 @@ function juniBaba(pl, surf) {
   out.push(b ? `今日の${surf}（${b.n}R）は ${esc(b.words)}` : `今日の${surf}の傾向はまだ無し`);
   return out.join("<br>");
 }
+// 昼の印（本人 2026-12-13「12時になったら馬場と、コースの状況、レースの傾向を取得して、予想に反映させて」→「昼の印を別に作る」）
+//   PC の hiru.py → data/<日付>/juni.json（kind: "hiru"）。朝の印・期待値・最終判定・買い方は朝のまま。昼の印が効くかは毎開催日の最後に数える
+function hiruBaba(pl, surf) {
+  if (!pl) return "";
+  const dv = (a, u) => a == null ? "まだ出ていない" : `${a}${u != null ? `（ふだん ${u}、${a - u >= 0 ? "+" : ""}${(a - u).toFixed(1)}）` : ""}`;
+  const g = pl.going_used && pl.going_used[surf];
+  const out = [`${surf}の馬場 ${esc(g || "まだ発表なし")}${surf === "芝" && pl.course ? `・${esc(pl.course)}コース` : ""}`];
+  if (surf === "芝") out.push(`クッション値 ${dv(pl.cushion, pl.cushion_usual)}`);
+  out.push(`${surf}の含水率 ${dv(surf === "芝" ? pl.turf : pl.dirt, surf === "芝" ? pl.turf_usual : pl.dirt_usual)}${pl.mtime ? `（${esc(pl.mtime)} の測定）` : ""}`);
+  const b = pl.bias && pl.bias[surf];
+  out.push(b ? `今日の${surf}（${b.n}R）は ${esc(b.words)}` : `今日の${surf}の傾向はまだ無し`);
+  return out.join("<br>");
+}
+function hiruPanel(race) {
+  const j = race.juni; const J = S.data.juni || {}; const pl = J.places ? J.places[race.place] : null;
+  const row = (lab, arr) => arr && arr.length ? `<span class="l2"><span class="fxl">${lab}</span>${arr.map((n, i) => `<span class="mkn">${MK[i]}${chipNum(n, race.heads)}</span>`).join("")}</span>` : "";
+  return `<div class="panel juni"><h2>${esc(J.time || "12時")} の昼の印 <small class="note">馬場・コース・今日の傾向で付け直し</small></h2>
+    ${row("朝", j.mark_asa)}${row("昼", j.mark_now)}
+    ${j.comment && j.comment.length ? `<ul class="jc">${j.comment.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+    <h3>馬場・コース</h3><p class="jl">${hiruBaba(pl, race.surf)}</p>
+    <p class="note">上の印（画面の◎○▲）と期待値・最終判定・買い方は朝の印のままです。昼の印は、朝と同じ勝つ見込みに「今の馬場で出し直した決まり手の見込み（前・後ろの直し）」と「今日終わったレースの前後・内外の傾向」を足した並びです。過去の確かめでは、朝の傾向が後のレースに続くのは 前後 3%・内外 5.5% ほどと小さく、クッション値・含水率は足しても良くならなかったので表示だけです。昼の印が当たるかは毎開催日の最後に朝の印と比べて数えています。</p>
+  </div>`;
+}
 function juniPanel(race) {
   const j = race.juni; if (!j) return "";
   const J = S.data.juni || {}; const pl = J.places ? J.places[race.place] : null;
+  if (J.kind === "hiru") return hiruPanel(race);
   const nm = n => { const h = race.horses.find(x => x.num === n); return h ? esc(h.name) : ""; };
   const mkOf = n => { const i = (race.mark || []).indexOf(n); return i >= 0 && i < 6 ? MK[i] : ""; };
   const a = j.are || {};
@@ -1330,6 +1354,13 @@ function tokeiPanel(race) {
 }
 function juniSummary(rs) {
   const J = S.data.juni; if (!J) return "";
+  if (J.kind === "hiru") {
+    const t = rs.filter(r => r.juni && r.juni.target);
+    return `<div class="panel juni"><h2>${esc(J.time || "12時")} の昼の印 <small class="note">馬場・コース・今日の傾向で付け直し</small></h2>
+    ${J.summary && J.summary.length ? `<ul class="jc">${J.summary.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+    ${t.length ? `<div class="quick">${t.map(r => `<button class="pickb" data-rid="${r.rid}"><b>印が変わった</b> ${esc(r.place)}${r.r}R <small>${r.post}・昼 ${r.juni.mark_now.slice(0, 3).join("-")}</small></button>`).join("")}</div>` : ""}
+    <p class="note">${Object.entries(J.places || {}).map(([p, x]) => `${esc(p)} ${esc(x.going || "馬場の発表なし")}${Object.keys(x.bias || {}).length ? "（" + Object.entries(x.bias).map(([s, b]) => `${s} ${b.words}`).join("／") + "）" : ""}`).join("　")}。レースを開くと、朝と昼の印・馬場・コース・今日の傾向が出ます。</p></div>`;
+  }
   const t = rs.filter(r => r.juni && r.juni.target);
   return `<div class="panel juni"><h2>${esc(J.time || "12時")} の見直し <small class="note">天候・馬場込みで出し直し</small></h2>
     ${J.summary && J.summary.length ? `<ul class="jc">${J.summary.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
@@ -1458,7 +1489,7 @@ function renderYoso() {
         ${(() => { const x = raceReasons(r); const a = x.up.length >= x.down.length ? x.up : x.down; return a.length ? `<span class="sub ${a === x.up ? "leak" : ""}">${a === x.up ? "荒れる理由" : "堅い理由"}: ${esc(a.slice(0, 2).map(t => t.s).join("・"))}</span>` : ""; })()}
         ${r.mark ? `<span class="l2">${fixChanged(r) ? `<span class="fxl">今</span>` : ""}${r.mark.slice(0, 6).map((n, i) => `<span class="mkn">${MK[i]}${chipNum(n, r.heads)}</span>`).join("")}</span>` : ""}
         ${fixChanged(r) ? `<span class="l2 fx"><span class="fxl">${fixLab()}</span>${r.mark_fixed.slice(0, 6).map((n, i) => `<span class="mkn">${MK[i]}${chipNum(n, r.heads)}</span>`).join("")}</span>` : ""}
-        ${r.juni && r.juni.flow ? `<span class="sub"><b class="ana">${esc(S.data.juni && S.data.juni.time || "12時")}の見直し</b> ${jpc(r.juni.are.asa)}→${jpc(r.juni.are.now)}・ペース${esc(paceShort(r.juni))}・${FLN[r.juni.flow.indexOf(Math.max(...r.juni.flow))]} ${jpc(Math.max(...r.juni.flow))}</span>` : ""}
+        ${r.juni && r.juni.mark_now && S.data.juni && S.data.juni.kind === "hiru" ? `<span class="sub"><b class="ana">昼の印</b> ${r.juni.mark_now.slice(0, 3).join("-")}${r.juni.target ? "（朝から変わった）" : "（朝と同じ）"}</span>` : ""}${r.juni && r.juni.flow ? `<span class="sub"><b class="ana">${esc(S.data.juni && S.data.juni.time || "12時")}の見直し</b> ${jpc(r.juni.are.asa)}→${jpc(r.juni.are.now)}・ペース${esc(paceShort(r.juni))}・${FLN[r.juni.flow.indexOf(Math.max(...r.juni.flow))]} ${jpc(Math.max(...r.juni.flow))}</span>` : ""}
         ${(o => o ? `<span class="sub"><b class="${o.go ? "ana" : ""}">おすすめ ${esc(o.short)}</b>${o.y != null ? ` → <b class="${o.y ? "res1" : ""}">${yen(o.y)}</b>` : ""}</span>` : "")(osusume(r))}
         ${(e => e && e.hon.h.gd && e.hon.h.gd.length ? `<span class="sub"><b class="leak">本命 ${e.hon.h.num} に減点（${e.hon.h.gd.map(esc).join("・")}）</b></span>` : "")(evCalc(r))}
         ${!r.final && tanNerai(r).length ? `<span class="sub"><b class="ana">${r.result ? "" : "今の見込み "}参加 穴${tanNerai(r).map(x => `${x.h.num}（${x.p}人気・期待値${x.ev.toFixed(1)}）`).join("・")}</b>${r.result ? (y => ` → <b class="${y ? "res1" : ""}">${yen(y)}</b>`)(tanNerai(r).reduce((s, x) => s + tanPay(r, x.h.num), 0)) : ""}</span>` : ""}
