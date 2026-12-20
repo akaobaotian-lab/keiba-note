@@ -541,7 +541,7 @@ function recoShape(race) {
   const skip = ord.filter(h => rk(h) < rk(axis)); if (skip.length) why.push(`${skip.map(h => h.num).join("・")} は${skip.map(h => h.tag === "危" ? "危ない人気馬" : "道悪の目印").join("・")}なので軸にしない`);
   if (add.length) why.push(`${add.join("・")} は狙い・道◎なので相手に足す`);
   const ex = ord.filter(bad).map(h => h.num); if (ex.length) why.push(`${ex.join("・")} は道×・道×後なので外す`);
-  why.push(maiden ? "未勝利戦なので、荒れ度に関係なく相手 4頭・3頭目まで 7頭" : `荒れ度 ${p == null ? "—（オッズ待ち。平均として）" : Math.round(p * 100) + "%"} → 相手 ${n2}頭・3頭目まで ${n3}頭`);
+  why.push(maiden ? "未勝利戦なので、荒れ度に関係なく相手 4頭・3頭目まで 7頭" : `荒れ度 ${p == null ? "—（最終判定待ち。平均として）" : Math.round(p * 100) + "%"} → 相手 ${n2}頭・3頭目まで ${n3}頭`);
   why.push(maiden ? "過去の確かめ（未勝利戦、2025年7月〜2026年10月）: この組み方の回収 77%。人気順で同じ組み方は 76%。以前お伝えした 114〜129% や 86% は、血統の取り方の偏り（勝ち上がった馬だけ血統があった）で良く見えすぎていた"
                   : "過去の確かめ（1勝クラス以上、2025年7月〜2026年10月）: この組み方の回収 72〜73%。人気順で同じ組み方は 77% で、人気順より少し下");
   return { b: { kind: "3連複", way: "form", cols: [[axis.num], c2, c3], box: [] }, why, useT };
@@ -647,9 +647,9 @@ function p10kTag(race) {
 function judgeTag(race) {
   const j = race.judge_morning; if (race.debut) return `<span class="tag mute">新馬</span>`;
   if (!race.final && !race.result) return `<span class="tag mute">荒れ度は馬体重が出たら出します</span>`;
-  { const p = pOf(race); if (p != null) return `<span class="tag ${p >= 0.6 ? "rough" : p < 0.3 ? "calm" : "mute"}">1万円以上 ${Math.round(p * 100)}%${race.final && race.final.are != null ? `（${esc(race.final.t)}・最終判定）` : "（結果の後のオッズ）"}</span>`; }
+  { const p = pOf(race); if (p != null) return `<span class="tag ${p >= 0.6 ? "rough" : p < 0.3 ? "calm" : "mute"}">1万円以上 ${Math.round(p * 100)}%${race.final && race.final.are != null ? `（${esc(race.final.t)}・最終判定）` : ""}${newAre(race) ? "" : "（前の計算・高めに出ている）"}</span>`; }
   if (!j) return "";
-  return `<span class="tag ${j.label === "荒れる" ? "rough" : "calm"}" title="荒れる確率 ${Math.round(j.p * 100)}%${j.src === "now" ? "（今のオッズで判定・境目 " + Math.round(j.th * 100) + "%）" : j.src === "are" ? "（オッズを使わない判定・境目 " + Math.round(j.th * 100) + "%）" : "（朝オッズ）・この日" + (j.of ?? "") + "R中" + (j.rank ?? "") + "位"}">${j.label}${j.rank ? " " + j.rank + "位" : ""}</span>`;
+  return `<span class="tag ${j.label === "荒れる" ? "rough" : "calm"}" title="7番人気以下が3着内に来る確率 ${Math.round(j.p * 100)}%${j.src === "now" ? "（今のオッズで判定・境目 " + Math.round(j.th * 100) + "%）" : j.src === "are" ? "（オッズを使わない判定・境目 " + Math.round(j.th * 100) + "%）" : "（朝オッズ）・この日" + (j.of ?? "") + "R中" + (j.rank ?? "") + "位"}">${j.label}${j.rank ? " " + j.rank + "位" : ""}</span>`;
 }
 // 条件の近い過去レース（arekata）で、人気上位6頭だけで決まった割合を平均と比べる。
 // 平均は同じ頭数帯の1勝クラス以上（2022〜2026-09）で人気上位6頭だけで決まった割合。頭数で大きく違う
@@ -1370,7 +1370,7 @@ function juniSummary(rs) {
 function storyPanel(race, pop) {
   const mk = race.mark || []; if (!mk.length) return "";
   const x = raceReasons(race); const p = pOf(race);
-  const lead = p == null ? "" : `三連複1万円以上の見込み ${Math.round(p * 100)}%（平均 36%）${race.now || race.result ? "" : "・オッズ無しの朝の数字"}。`;
+  const lead = p == null ? "" : `三連複1万円以上の見込み ${Math.round(p * 100)}%（平均 36%）${newAre(race) ? "" : "・前の計算で高めに出ている"}。`;
   const hs = mk.slice(0, 6).map(n => race.horses.find(h => h.num === n)).filter(h => h && !h.cancel);
   return `<div class="panel story"><h2>荒れる理由・堅い理由</h2>
     <p class="note">${esc(lead)}</p>
@@ -1402,16 +1402,17 @@ function myBets(race) { return S.bets.filter(b => b.ds === S.data.ds && b.race =
 function postMin(r) { return +r.post.slice(0, 2) * 60 + +r.post.slice(3, 5); }
 function clock() { const d = new Date(); const p = n => String(n).padStart(2, "0"); return { ds: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, hm: d.getHours() * 60 + d.getMinutes() }; }
 function untilText(m) { return m < 60 ? `あと${m}分` : `あと${Math.floor(m / 60)}時間${m % 60 ? (m % 60) + "分" : ""}`; }
-// 荒れ度はオッズとのずれで決まるので、発走前のオッズで出し直したレース（今）か結果が出たレースだけ出す。前日・朝の判定は出さない
 function oddsReady(r) { return !!(r.now || r.result); }
-// 道悪の注意（本人 2026-10-25「不良馬場の荒れを予想に反映して」）。2022-07〜 の全レースの数字。荒れ度（are_p）にも芝の重・不良とダートの不良を入れてある
+// 道悪の注意（本人 2026-10-25「不良馬場の荒れを予想に反映して」）。2022-07〜 の全レースの数字。荒れ度にも馬場（稍重・重・不良）を入れてある
 const DOROWARU = { "芝重": "芝の重馬場: 過去、三連複1万円以上は 40%（オッズの見込み 38%）、1番人気の3着内は 55%（良は 66%）",
   "芝不": "芝の不良馬場: 過去、三連複1万円以上は 45%（オッズの見込み 38%）、1番人気の3着内は 43%（良は 66%）。人気馬を信用しすぎない",
   "ダ不": "ダートの不良馬場: 過去、三連複1万円以上は 36%（オッズの見込み 34%）。1番人気の3着内は 65% で、良とほぼ同じ" };
 function badBaba(r) { const g = r.going || (r.result && r.result.going); return g ? DOROWARU[r.surf + g] || "" : ""; }
-// are_p＝総合の印とオッズのずれで出した荒れ度（inshi.py now）。オッズ前は、朝に固定したオッズ無しの％（are10k_today --noodds）を出す（本人 2026-11-08「荒れ度が高くなる見込みがあるものは上位に」）
+// 荒れ度＝三連複1万円以上になる確率で、オッズは使わない（are10k_today --noodds、馬場と取消だけ当日の物。2026-12-20 本人「2つとも直す」）。
+//   それまでの are_p（印とオッズのずれ）は、152R で 見込み51%→実際32% と高すぎた。オッズなしは 39%→32%
 // 荒れ度は発走20分前の最終判定の時の物だけ出す（本人 2026-11-21「荒れ度はレース開始20分前に出すようにしよう」）。最終判定の無い終わったレース（前の日）は結果の後の数字
-function pOf(r) { if (r.final && r.final.are != null) return r.final.are; return r.result ? r.are_p ?? r.p10k_final ?? r.p10k ?? null : null; }
+function pOf(r) { if (r.final && r.final.are != null) return r.final.are; if (!r.result) return null; return r.p10k_src === "data" ? r.p10k : r.are_p ?? r.p10k_final ?? r.p10k ?? null; }
+function newAre(r) { return r.final && r.final.are != null ? r.final.are_src === "data" : r.p10k_src === "data"; }   // 2026-12-20 より前の日は、オッズ入りの前の計算のまま残っている
 // 左の大きい数字: 三連複が1万円以上になる確率。その数字が無いレースは判定の言葉
 function pcBox(r) {
   const p = pOf(r);
@@ -1475,7 +1476,7 @@ function renderYoso() {
       ${juniSummary(rs)}
       ${tokeiSummary()}
       ${dayBets.length ? `<p class="mine ${dayRet ? "hit" : ""}">この日の記録 ${dayBets.length}件 ${yen(dayCost)}${settled.length ? `　結果が出た分 ${yen(settledCost)} → ${yen(dayRet)}` : ""}</p>` : ""}
-      <details class="cl"><summary>数字の読み方</summary><p class="note">${esc(S.data.ds)}　${rs.length}R。<b>荒れ度（左の数字）とおすすめの買い方は、最終判定（馬体重が出た時。出なければ発走20分前）の時のオッズ・人気で決めます。それまでは「待ち」です。</b>並びの「取得した順」は、最終判定が済んだレース → 馬体重が出たレース → それ以外（発走の早い順）→ 終わったレース（新しい順）。${hasP ? "<b>左の大きい数字は、三連複が1万円以上になる確率（1勝クラス以上の平均 36%、過去では 60〜70% と出たレースの61%、70%以上の83%が実際に1万円以上）。</b>" : "荒れ度は、印とオッズのずれで決まるので、発走前のオッズで出し直したレース（「今」の付いたレース）にだけ出します。それまでは「待ち」です。"}作業1の買い目の人気順は朝のオッズなので、買う時の人気が変わっていたら合わせてください。${S.data.now_time ? `<b>「今」の付いたレースは ${esc(S.data.now_time.slice(11, 16))} 頃のオッズで印・荒れ方・作業1を出し直しています（荒れ方もオッズで判定）。</b>` : ""}${S.data.fixed ? "予想の固定 " + esc(S.data.fixed) : ""}</p></details>
+      <details class="cl"><summary>数字の読み方</summary><p class="note">${esc(S.data.ds)}　${rs.length}R。<b>荒れ度（左の数字）は、三連複が1万円以上になる確率です。オッズは使わず、頭数・クラス・同じ条件の過去・出走馬の顔ぶれ・馬場で計算します。おすすめの買い方は、最終判定（馬体重が出た時。出なければ発走20分前）の時のオッズ・人気で決めます。どちらも最終判定までは「待ち」です。</b>並びの「取得した順」は、最終判定が済んだレース → 馬体重が出たレース → それ以外（発走の早い順）→ 終わったレース（新しい順）。${hasP ? "1勝クラス以上の平均は 36%、過去では 50〜60% と出たレースの53%、60〜70% の63%、70%以上の83%が実際に1万円以上でした。2026-12-20 までの日は前の計算（オッズ入り）のままで、高めに出ています。" : ""}作業1の買い目の人気順は朝のオッズなので、買う時の人気が変わっていたら合わせてください。${S.data.now_time ? `<b>「今」の付いたレースは ${esc(S.data.now_time.slice(11, 16))} 頃のオッズで作業1を出し直しています。</b>` : ""}${S.data.fixed ? "予想の固定 " + esc(S.data.fixed) : ""}</p></details>
     </div>
     ${list.map(r => {
       const mb = myBets(r); const cost = mb.reduce((s, b) => s + b.cost, 0);
@@ -1524,7 +1525,7 @@ function asaCtl() {
   const d = new Date(); if (d.getHours() >= 18) d.setDate(d.getDate() + 1);
   const p = n => String(n).padStart(2, "0"); const def = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   return `<div class="quick"><input type="date" id="asaday" value="${def}" aria-label="予想を作る日"><button id="asabtn" ${S.dbOk ? "" : "disabled"}>この日の予想を作る</button></div>
-    <p class="note">${S.kekkaMsg || "結果を取る＝終わったレースの結果（1〜3分）。今のオッズで出し直す＝これから走るレースの印・荒れ度（5〜10分）。予想を作る＝その日の予想を一から（20〜30分。出馬表が出てから）。"}</p>`;
+    <p class="note">${S.kekkaMsg || "結果を取る＝終わったレースの結果（1〜3分）。今のオッズで出し直す＝これから走るレースの印と買い方（5〜10分）。予想を作る＝その日の予想を一から（20〜30分。出馬表が出てから）。"}</p>`;
 }
 function bindAsa(v) { const b = v.querySelector("#asabtn"); if (b) b.onclick = () => { const ds = v.querySelector("#asaday").value; if (ds) askYoso("asa", ds); }; }
 // アプリを開いた時の自動の出し直し（本人 2026-10-25。GitHub の決まった時刻の実行は遅れたり飛んだりするため）。
@@ -1688,7 +1689,7 @@ function renderRace(v, race) {
     <div class="more">
     <p class="note">${judgeTag(race)}${kk ? `　作業1の買い方: ${esc(shapeText(kk))}（${combosOf(kk).length}点）` : ""}</p>${areText(race) ? `<p class="note">${areText(race)}</p>` : ""}
     <div class="tw"><table><thead><tr><th>番</th><th>馬名</th><th class="r">${race.now ? "今のオッズ" : "朝オッズ"}</th><th class="r">人気</th><th>印</th>${fm.length ? `<th>${fixLab()}</th>` : ""}<th class="r">勝率</th><th class="r">モデル</th>${race.p_misho ? `<th class="r">未勝利</th>` : ""}${res ? `<th class="r">着</th><th class="r">確定</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">並びは馬番順。人気は${res ? "確定オッズ" : race.now ? esc(race.odds_time.slice(11, 16)) + " のオッズ" : "朝のオッズ"}の順。${race.now && !res && race.mark_fixed ? fixLab() + "の印6頭 " + race.mark_fixed.slice(0, 6).join("・") + (race.judge_fixed ? "・固定時の判定 " + race.judge_fixed.label : "") + "。" : ""}勝率＝合成（モデル×オッズ）で出した1着になる確率で、印と予想順はその順。モデル＝オッズを見ない順位と勝率。${hasT ? "展開順＝レースの流れ（前残り・平均・差し）を何千回も試した勝率の順（オッズ無し）。前・平・差はその流れになった時の勝率。<b class=\"ana\">穴</b>＝オッズが動いた後は、朝7番人気以下で朝から売れた・ほぼ同じ馬（今のオッズが朝の1.1倍以下）。過去4日の確かめで、売れた馬は3着内 20〜26%・複勝回収 77〜93%、売れていない馬は 4〜5%・31〜43%（件数が少なく、まだ傾向の段階）。朝のうちは展開の3着内率の順に3頭まで。" : ""}予想順は人気に近く、モデル順は過去の確かめで人気順より当たっていません。${ks.length ? `<b class="leak">消</b>＝7番人気以下で悪い印が重なった馬（過去の確かめで3着内 2.9%・複勝回収 43%。7番人気以下の全体は 8.7%・69%）。人気が変わると付き方も変わります。` : ""}</p>
+    <p class="note">並びは馬番順。人気は${res ? "確定オッズ" : race.now ? esc(race.odds_time.slice(11, 16)) + " のオッズ" : "朝のオッズ"}の順。${race.now && !res && race.mark_fixed ? fixLab() + "の印6頭 " + race.mark_fixed.slice(0, 6).join("・") + "。" : ""}勝率＝合成（モデル×オッズ）で出した1着になる確率で、印と予想順はその順。モデル＝オッズを見ない順位と勝率。${hasT ? "展開順＝レースの流れ（前残り・平均・差し）を何千回も試した勝率の順（オッズ無し）。前・平・差はその流れになった時の勝率。<b class=\"ana\">穴</b>＝オッズが動いた後は、朝7番人気以下で朝から売れた・ほぼ同じ馬（今のオッズが朝の1.1倍以下）。過去4日の確かめで、売れた馬は3着内 20〜26%・複勝回収 77〜93%、売れていない馬は 4〜5%・31〜43%（件数が少なく、まだ傾向の段階）。朝のうちは展開の3着内率の順に3頭まで。" : ""}予想順は人気に近く、モデル順は過去の確かめで人気順より当たっていません。${ks.length ? `<b class="leak">消</b>＝7番人気以下で悪い印が重なった馬（過去の確かめで3着内 2.9%・複勝回収 43%。7番人気以下の全体は 8.7%・69%）。人気が変わると付き方も変わります。` : ""}</p>
     </div></details>
   </div>`;
   $("back").onclick = () => { history.back(); };
