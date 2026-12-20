@@ -38,6 +38,7 @@ button { background: var(--soft); border: 1px solid var(--line); border-radius: 
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
 button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: .5; cursor: default; }
+html, body { overscroll-behavior-x: none; }   /* ブラウザの「横スワイプで戻る」を止める。自前のスワイプと重なると2回分戻ってアプリの外に出る（2026-12-21 の試験で見つけた） */
 .tabs { display: flex; gap: 4px; position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); padding-block: 6px; z-index: 3; }
 .tabs button { flex: 1; border-radius: 8px; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
@@ -292,7 +293,7 @@ async function loadDays() {
 }
 async function loadDay(ds) {
   if (!ds) { S.data = null; render(); return; }
-  S.data = await getDay(ds); S.open = null; render();
+  S.data = await getDay(ds); S.open = null; render(); if (S.pushed) history.back();
   autoRefresh(); autoKekka();
 }
 $("day").addEventListener("change", e => { S.day = e.target.value; try { localStorage.setItem("keiba.day", S.day); } catch {} loadDay(S.day); });
@@ -374,7 +375,7 @@ function renderSetup() {
       $("cf-msg").textContent = "つながりました"; S.tab = "yoso"; await loadDays(); await loadBets();
     } catch (e) { $("cf-msg").textContent = "つながりません（" + (e.code || e.message) + "）"; }
   };
-  $("cf-back").onclick = () => { S.tab = "yoso"; render(); };
+  $("cf-back").onclick = goBack;
   // 鍵の受け渡し: QR の中身は "keiba-gh:" + {o,r,t}。URL にはしない（履歴やサーバーに鍵が残らないように）
   const ks = $("kq-show");
   if (ks) ks.onclick = () => {
@@ -409,9 +410,31 @@ function renderSetup() {
     }, 300);
   };
 }
-$("setbtn").addEventListener("click", () => { history.pushState({ k: 1 }, ""); S.tab = "setup"; render(); });
+$("setbtn").addEventListener("click", () => { pushOnce(); S.tab = "setup"; render(); });
 // スマホの「戻る」: レースや設定を開いていたら一覧に戻す（アプリを閉じない）
-window.addEventListener("popstate", () => { if (S.open || S.tab === "setup") { S.open = null; S.tab = "yoso"; render(); } });
+// 戻り方は4つ（本人 2026-12-21「一覧を押さないと戻れないのが不便」）: 端末・ブラウザの「戻る」、右へのスワイプ、上にいつも見えている「← 一覧」（予想のタブ）、PC の Esc。
+//   どれも goBack() → closeView() の1本道にする。「戻る」用の履歴は1つだけ積む（S.pushed）。戻ったら一覧の元の位置へ。確かめは kensho/test_modoru.mjs
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+function pushOnce() { if (!S.pushed) { history.pushState({ r: 1 }, ""); S.pushed = true; } }
+function closeView() { if (S.open || S.tab === "setup") { const y = S.open ? S.listY || 0 : 0; S.open = null; S.tab = "yoso"; render(); window.scrollTo(0, y); } }
+function goBack() { if (S.pushed) history.back(); else closeView(); }
+window.addEventListener("popstate", () => { S.pushed = false; closeView(); });
+function canBack() { return S.tab === "setup" || (S.tab === "yoso" && !!S.open); }
+{
+  let t0 = null;   // スワイプの始まり。横に動かせる表・入力欄・画面の端（端末の「戻る」が使う）から始めた時と、拡大中・2本指は数えない
+  const sideways = el => { for (; el && el !== document.body; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true; } return false; };
+  document.addEventListener("touchstart", e => {
+    const t = e.touches[0]; t0 = null;
+    if (!canBack() || e.touches.length > 1 || t.clientX < 24 || (window.visualViewport && visualViewport.scale > 1.05) || (e.target.closest && e.target.closest("input, textarea, select, video")) || sideways(e.target)) return;
+    t0 = { x: t.clientX, y: t.clientY, at: performance.now() };
+  }, { passive: true });
+  document.addEventListener("touchcancel", () => { t0 = null; }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!t0) return; const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = Math.abs(t.clientY - t0.y), ms = performance.now() - t0.at; t0 = null;
+    if (canBack() && dx > 80 && dy < dx * 0.5 && ms < 700) goBack();
+  }, { passive: true });
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && canBack() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || "")) goBack(); });
 
 // ---- 払戻の計算 ----
 function key(kind, c) { return (UNORDERED.has(kind) ? [...c].sort((a, b) => a - b) : c).join("-"); }
@@ -627,11 +650,13 @@ function render() {
   for (const t of ["yoso", "paste", "seiseki"]) { $("v-" + t).hidden = S.tab !== t; $("tab-" + t).setAttribute("aria-selected", S.tab === t); }
   $("v-setup").hidden = S.tab !== "setup";
   if (S.tab === "setup") renderSetup();
+  $("tab-yoso").textContent = S.tab === "yoso" && S.open ? "← 一覧" : "予想";   // タブは下げても上に残るので、どこからでも一覧に戻れる
   if (S.tab === "yoso") renderYoso();
   if (S.tab === "paste") renderPaste();
   if (S.tab === "seiseki") renderSeiseki();
 }
 for (const t of ["yoso", "paste", "seiseki"]) $("tab-" + t).addEventListener("click", async () => {
+  if (t === "yoso" && S.tab === "yoso" && S.open) { goBack(); return; }
   S.tab = t;
   if (t === "seiseki") { for (const d of new Set(S.bets.map(b => b.ds))) await getDay(d); }
   render();
@@ -1503,7 +1528,7 @@ function renderYoso() {
         </span>
       </button>`; }).join("")}
   </div>`;
-  v.querySelectorAll("[data-rid]").forEach(el => el.addEventListener("click", () => { history.pushState({ r: 1 }, ""); S.open = el.dataset.rid; S.b = { kind: "3連複", way: "form", cols: [[], [], []], box: [], unit: S.b.unit || 100 }; render(); window.scrollTo(0, 0); }));
+  v.querySelectorAll("[data-rid]").forEach(el => el.addEventListener("click", () => { pushOnce(); S.listY = window.scrollY; S.open = el.dataset.rid; if (S.bRid !== S.open) S.b = { kind: "3連複", way: "form", cols: [[], [], []], box: [], unit: S.b.unit || 100 }; S.bRid = S.open; render(); window.scrollTo(0, 0); }));
   v.querySelectorAll("[data-sort]").forEach(el => el.onclick = () => { try { localStorage.setItem("keiba.sort3", el.dataset.sort); } catch {} render(); });
   v.querySelectorAll("[data-yoso]").forEach(el => el.onclick = () => askYoso(el.dataset.yoso, S.data.ds)); bindAsa(v);
   const kb = $("kekkabtn"); if (kb) kb.onclick = async () => {
@@ -1629,7 +1654,7 @@ function renderRace(v, race) {
   const cmp = res ? compare(race, mb) : null;
   const kk = kaikataShape(race);
   v.innerHTML = `<div class="panel">
-    <div class="nav"><button class="back" id="back">← 一覧</button><span class="navs">${prev ? `<button data-go="${prev.rid}">‹ ${esc(prev.place)}${prev.r}R</button>` : ""}${nxt ? `<button data-go="${nxt.rid}">${esc(nxt.place)}${nxt.r}R ›</button>` : ""}</span></div>
+    <div class="nav">${prev ? `<button data-go="${prev.rid}">‹ ${esc(prev.place)}${prev.r}R</button>` : ""}${nxt ? `<button data-go="${nxt.rid}" style="margin-left:auto">${esc(nxt.place)}${nxt.r}R ›</button>` : ""}</div>
     <div class="rh">${pcBox(race)}<div><h3>${race.post} ${esc(race.place)}${race.r}R ${esc(race.title)}</h3>
       <p class="note">${race.surf}${race.dist}m・${race.heads}頭${pOf(race) != null ? "・左は三連複が1万円以上になる確率（平均 36%）" : ""}${race.now ? `・${esc(race.odds_time.slice(11, 16))} のオッズ` : ""}${race.wind ? `・直線の風（予報）${esc(race.wind)}` : ""}</p></div></div>
     ${res ? `<p class="note"><b class="res1">結果 ${res.top3.join("-")}</b>（${res.top3.map(n => res.ninki[n]).join("-")}人気）・馬場 ${esc(res.going)}${res.wind ? "・直線 " + esc(res.wind) : ""}</p>${payTable(res)}` : ""}
@@ -1692,12 +1717,11 @@ function renderRace(v, race) {
     <p class="note">並びは馬番順。人気は${res ? "確定オッズ" : race.now ? esc(race.odds_time.slice(11, 16)) + " のオッズ" : "朝のオッズ"}の順。${race.now && !res && race.mark_fixed ? fixLab() + "の印6頭 " + race.mark_fixed.slice(0, 6).join("・") + "。" : ""}勝率＝合成（モデル×オッズ）で出した1着になる確率で、印と予想順はその順。モデル＝オッズを見ない順位と勝率。${hasT ? "展開順＝レースの流れ（前残り・平均・差し）を何千回も試した勝率の順（オッズ無し）。前・平・差はその流れになった時の勝率。<b class=\"ana\">穴</b>＝オッズが動いた後は、朝7番人気以下で朝から売れた・ほぼ同じ馬（今のオッズが朝の1.1倍以下）。過去4日の確かめで、売れた馬は3着内 20〜26%・複勝回収 77〜93%、売れていない馬は 4〜5%・31〜43%（件数が少なく、まだ傾向の段階）。朝のうちは展開の3着内率の順に3頭まで。" : ""}予想順は人気に近く、モデル順は過去の確かめで人気順より当たっていません。${ks.length ? `<b class="leak">消</b>＝7番人気以下で悪い印が重なった馬（過去の確かめで3着内 2.9%・複勝回収 43%。7番人気以下の全体は 8.7%・69%）。人気が変わると付き方も変わります。` : ""}</p>
     </div></details>
   </div>`;
-  $("back").onclick = () => { history.back(); };
   const rf = $("recofill"); if (rf) rf.onclick = () => { const r = recoShape(race); if (!r) return; S.b = { ...r.b, cols: r.b.cols.map(c => [...c]), box: [...r.b.box], unit: S.b.unit || 100 }; render(); const bl = document.querySelector(".builder"); if (bl) bl.scrollIntoView({ behavior: "smooth" }); };
   const rc = $("recocopy"); if (rc) rc.onclick = async () => { const o = osusume(race); if (!o || !o.T || !o.T.length) return; const txt = `${race.place}${race.r}R ` + o.T.map(t => `${shapeText(t)}　${t.combos.length}点`).join("／");
     try { await navigator.clipboard.writeText(txt); rc.textContent = "コピーしました"; } catch { rc.textContent = "コピーできません"; } };
   v.querySelectorAll("[data-yoso]").forEach(el => el.onclick = () => askYoso(el.dataset.yoso, S.data.ds));
-  v.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { S.open = el.dataset.go; S.b = { kind: "3連複", way: "form", cols: [[], [], []], box: [], unit: S.b.unit || 100 }; render(); window.scrollTo(0, 0); });
+  v.querySelectorAll("[data-go]").forEach(el => el.onclick = () => { S.open = el.dataset.go; S.b = { kind: "3連複", way: "form", cols: [[], [], []], box: [], unit: S.b.unit || 100 }; S.bRid = S.open; render(); window.scrollTo(0, 0); });
   v.querySelectorAll("[data-kind]").forEach(el => el.onclick = () => { b.kind = el.dataset.kind; render(); });
   v.querySelectorAll("[data-way]").forEach(el => el.onclick = () => { b.way = el.dataset.way; render(); });
   v.querySelectorAll("[data-q]").forEach(el => el.onclick = () => { quickFill(race, el.dataset.q); render(); if (el.dataset.q.startsWith("osu")) { const bl = document.querySelector(".builder"); if (bl) bl.scrollIntoView({ behavior: "smooth" }); } });
